@@ -246,6 +246,57 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
   - Numbers this small (20 to 40 projects) show a clear jump, not a finished agent. Krama is still a beginner-sized tool.
   - Tests: 109 pass.
 
+- Step 6, rounds 4 and 5 (1.5B), 2026-11-19 to 2026-11-21:
+  - Round 4 data (`data/agent_data.py`): more kinds of bug (a wrong import, return, number, status code, method name and others) and the "second look" the round-3 misses asked for: a first fix applies, the tests still fail, and Krama reads the file again and finds the real bug. 3,988 examples: 2,631 bug fixes (632 with a second look) and the same 1,357 additions.
+  - Round 5 data (`data/mix_r5.py`): round 4's bug examples cut back to round 3's proportions, one per seed and 1,117 in all (372 with a second look), with the same 1,357 additions. So the only change from round 3 is what the bug examples teach.
+  - Both trained on a free Google Colab T4 (`kaggle/train_agent.py` and `kaggle/to_gguf.py` now run on Colab or Kaggle). Round 5: 500 steps, about 85 minutes.
+  - Results, built-in engine, one run each:
+
+    | Model | Exam 20 | Main 20 | Held-out 10 | Fresh 10 | Self-check 24 | Seconds per project (exam / 40) |
+    |---|---|---|---|---|---|---|
+    | Krama 1.5B round 3 | 14 | 13 | 7 | 5 | 17 (10 + 7) | 33 / 36 |
+    | Krama 1.5B round 4 | 15 | 11 | 8 | 5 | 13 (9 + 4) | 49 / 58 |
+    | Krama 1.5B round 5 | 15 | 12 | 7 | 5 | 16 (9 + 7) | 43 / 55 |
+    | Qwen2.5-Coder-7B (no training) | 17 | 17 | 8 | 9 | not run | 113 / 93 |
+
+    - Round 4 got worse at adding features and at FastAPI tutor answers (self-check 17 to 13): the extra bug examples crowded them out. Round 5 got the tutor answers back (16).
+    - Over the three tests round 3 solved 56, round 4 52 and round 5 55. That is a tie between rounds 3 and 5. Underneath, 31 of the 84 tasks did not get the same result in all three rounds: round 5 newly solved `exam-grade`, `exam-unique`, `bug-sum-to`, `bug-api-201` and `fresh-add-leap`, but lost `exam-add-deposit`, `feat-default`, `feat-api-item`, `feat-withdraw-check` and others. More data changes at 1.5B move single tasks, not the total.
+    - Every miss in all three rounds (21 of 21 each time) ran out of steps.
+    - The plain 7B, with no agent training, still beats every 1.5B round, at about twice the time per project. Next: train the 7B on this data, then compare score and laptop CPU speed.
+- Step 6, the 7B (round 5 data), 2026-12-02 to 2026-12-04:
+  - Trained Qwen2.5-Coder-7B-Instruct on Kaggle's free T4 with QLoRA (4-bit base, LoRA r16), round 5 data, 1 epoch: 250 steps, 2 h 58 min. Validation loss went from 0.186 to 0.109 (the 1.5B round 5 ended at 0.144).
+  - Merged into the 16-bit base and shrunk to Q4_K_M on a Kaggle CPU session (`kaggle/to_gguf.py`, 22 minutes): `krama-coder-7b-r5-q4_k_m.gguf`, 4,683,073,824 bytes, sha256 `3c10adab...c583`.
+  - Results, built-in engine on this laptop, one run each:
+
+    | Model | Exam 20 | Main 20 | Held-out 10 | Fresh 10 | Self-check 24 | Total 84 |
+    |---|---|---|---|---|---|---|
+    | Krama 1.5B round 3 | 14 | 13 | 7 | 5 | 17 (10 + 7) | 56 |
+    | Krama 1.5B round 5 | 15 | 12 | 7 | 5 | 16 (9 + 7) | 55 |
+    | Qwen2.5-Coder-7B (no training) | 17 | 17 | 8 | 9 | 21 (11 + 10) | 72 |
+    | Krama 7B round 5 | 16 | 16 | 8 | 7 | 21 (10 + 11) | 68 |
+
+    - Training did not help the 7B: 4 tasks fewer in total. Against the plain 7B it won 8 tasks and lost 12 (exam 3 won, 4 lost; 40 projects 3 won, 6 lost; self-check 2 won, 2 lost). Lower validation loss did not mean better results.
+    - Every agent miss ran out of its 15 steps. The trained 7B often repeats the same failing edit with the same reason ("Look again..."), up to 13 times. In one exam project it also kept trying to change the test file; krama refuses changes to test files, so those steps were wasted.
+    - Speed: on solved exam projects 38 s (trained) against 42 s (plain). Over all 40 projects the trained 7B averaged 161 s against the plain 7B's 93 s, because stuck projects take 5 to 18 minutes. These times are rough: the laptop was busy with other programs, and the run was paused and restarted (the first 32 results are in `agent-krama-7b-r5-first32.log`, the last 10 in `agent-krama-7b-r5-fresh.json`).
+    - Memory: the 7B engine grew from about 6.1 to 6.8 GB during the 40 projects, and the laptop (16 GB) ran short of memory. llama-server keeps a prompt cache of up to 8 GB by default (`--cache-ram`); that is the likely cause, not yet proved.
+- Loop fixes and a memory cap, 2026-12-04 to 2026-12-06:
+  - Three new agent rules:
+    - A change that would put a file back into a version the tests already failed with is refused. That stops "fix, undo, the same fix again" loops; one undo back to the start is still allowed.
+    - Running the tests again when nothing has changed is refused.
+    - After 3 refused steps in a row, krama tells the model plainly to change a non-test file or finish.
+  - krama now starts llama-server with `--cache-ram 1024`. With it, the plain 7B stayed flat at about 4.6 GB for all 40 projects. This was the memory cause.
+  - 40 projects again, one run each:
+
+    | Model | Before the fixes | After |
+    |---|---|---|
+    | Qwen2.5-Coder-7B (no training) | 34 (93 s average) | 33 (87 s average) |
+    | Krama 7B round 5 | 31 (16 + 8 + 7) | 30 (16 + 7 + 7) |
+
+    - No score gain. The 1-project drops are within run-to-run noise. For example, held-count-letters was solved in one run with the fixes and missed in another, with the same code and model. The plain 7B's v3 and v4 runs differed on 5 projects.
+    - The trained 7B's first 27 projects matched the old run exactly and took 47 minutes instead of 62.
+    - Every miss still uses all 15 steps. The loops are now refused, but the model does not find the real cause. The rules save wasted steps; they don't make a weak model solve more.
+  - Results: `agent-qwen-7b-v4.json`, `agent-krama-7b-r5-v4-partial.log` (main 20 and the first 7 held-out), `agent-krama-7b-r5-v4-heldout.json`, `agent-krama-7b-r5-v4-heldout2.json`.
+
 ## Not yet verified
 
 - Teacher model throughput on Kaggle

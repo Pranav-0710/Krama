@@ -1,0 +1,12 @@
+Installed 24 packages in 3.10s
+held-max               SOLVED agent:solved   steps  2 edits 1  56s
+held-clean-name        SOLVED agent:solved   steps  2 edits 1  26s
+held-last-item         SOLVED agent:solved   steps  2 edits 1  20s
+held-count-letters     no     agent:stopped  steps 15 edits 2  448s
+held-api-square        SOLVED agent:solved   steps  2 edits 1  33s
+held-percent           SOLVED agent:solved   steps  3 edits 1  30s
+held-palindrome        SOLVED agent:solved   steps  3 edits 1  31s
+held-api-delete        no     agent:stopped  steps 15 edits 2  583s
+held-area              SOLVED agent:solved   steps  3 edits 1  30s
+held-tax               no     agent:stopped  steps 15 edits 6  464s
+krama-7b-r5-v4-heldout: solved 7/10; average 172s per project

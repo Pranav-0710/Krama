@@ -66,6 +66,7 @@ MAX_FILE_LINES = 300
 MAX_TEST_LINES = 40
 TEST_TIME_LIMIT = 60
 RECENT_READ = 4          # a file read this many steps ago is still in the prompt (it keeps the last 12 messages)
+WASTED_LIMIT = 3         # refused steps in a row before krama tells the model plainly to change a file
 
 
 @dataclass
@@ -174,6 +175,7 @@ class Tools:
         self.project, self.python, self.approve, self.say = Path(project), python, approve, say
         self.edits = []
         self.last_tests = None
+        self.failed = {}     # a path -> {a version of the file the tests failed with: how they failed}
 
     def read_file(self, action):
         full = inside(self.project, action.get("path"))
@@ -183,6 +185,11 @@ class Tools:
 
     def _change(self, path, before, after):
         """Show the diff, ask, back up, write. Returns text for Krama."""
+        if after in self.failed.get(path, {}):
+            # A fix, its undo, the same fix again...: a loop that only uses up steps.
+            return (f"This change would make {path} exactly the same as after an earlier change, "
+                    f"and the tests failed then:\n{self.failed[path][after]}\n"
+                    f"That version does not work. Read {path} again and look for a different cause.")
         diff = "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True),
                                             f"a/{path}", f"b/{path}"))
         if not self.approve(path, diff):
@@ -194,6 +201,8 @@ class Tools:
         full.write_text(after, encoding="utf-8")
         self.edits.append(path)
         self.last_tests = run_project_tests(self.project, self.python)
+        if not self.last_tests.passed:
+            self.failed.setdefault(path, {})[after] = "\n".join(self.last_tests.output.splitlines()[-6:])
         verdict = "All tests pass." if self.last_tests.passed else "Tests still fail:"
         return f"Changed {path}. {verdict}\n{self.last_tests.output}"
 
@@ -330,6 +339,8 @@ def run_agent(task, project, backend, python, approve, say=print, max_steps=15):
     log = []
     tried = {}            # an action (without its thought) -> what it gave back last time
     read_at = {}          # a path -> the step it was last read at, since the last change
+    tests_ran_after = 0   # how many changes there had been when the tests last ran (they ran at the start)
+    wasted = 0            # refused steps in a row
 
     def key_of(action):
         return json.dumps({k: v for k, v in action.items() if k != "thought"}, sort_keys=True)
@@ -360,6 +371,7 @@ def run_agent(task, project, backend, python, approve, say=print, max_steps=15):
             return AgentResult("solved" if done else "gave up", str(action.get("summary", "")), step, tools.edits, log)
         handler = getattr(tools, tool, None) if tool in TOOLS else None
         key = key_of(action)
+        refused = True
         if is_repeat(action, step) and tool != "read_file":
             # The same change again would fail the same way: say so instead of looping.
             result = ("You already tried exactly this action, and it did not work:\n"
@@ -369,7 +381,12 @@ def run_agent(task, project, backend, python, approve, say=print, max_steps=15):
             # Still in the prompt and unchanged: reading it again only goes round in circles.
             result = (f"You read {action.get('path')} at step {read_at[action.get('path')]} and it has not changed "
                       "since. Do not read it again: change a file, or finish.")
+        elif tool == "run_tests" and len(tools.edits) == tests_ran_after:
+            # Nothing changed since the tests last ran, so they would fail the same way.
+            result = ("Nothing has changed since the tests last ran, so they would fail the same way:\n"
+                      f"{tools.last_tests.output}\nChange a file with replace_in_file, or finish.")
         else:
+            refused = False
             edits_before = len(tools.edits)
             result = handler(action) if handler else f"Unknown tool {tool!r}."
             if len(tools.edits) > edits_before:
@@ -378,7 +395,14 @@ def run_agent(task, project, backend, python, approve, say=print, max_steps=15):
             tried[key] = "\n".join(result.splitlines()[:12])
             if tool == "read_file":
                 read_at[action.get("path")] = step
-        messages += [{"role": "assistant", "content": reply}, {"role": "user", "content": result}]
+            if tool == "run_tests" or len(tools.edits) > edits_before:     # a change runs the tests too
+                tests_ran_after = len(tools.edits)
+        wasted = wasted + 1 if refused else 0
+        if wasted >= WASTED_LIMIT:
+            # The model is ignoring the refusals (a small model can circle for all its steps): say it plainly.
+            result += (f"\nThat is {wasted} steps in a row that did nothing. Your next step must change a file "
+                       "that is not a test file (replace_in_file), or finish.")
+        messages +=[{"role": "assistant", "content": reply}, {"role": "user", "content": result}]
         if tools.edits and tools.last_tests.passed:
             return AgentResult("solved", "All tests pass.", step, tools.edits, log)
 

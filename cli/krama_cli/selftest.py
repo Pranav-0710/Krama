@@ -180,7 +180,7 @@ def write_tests(question, code, backend):
         return []
     prompt = TEST_REQUEST.format(question=question, interface=names,
                                  client_note=CLIENT_NOTE if is_endpoint_code(code) else "")
-    reply = backend.chat([{"role": "system", "content": KRAMA_SYSTEM},
+    reply = backend.chat([{"role": "system", "content": getattr(backend, "system", KRAMA_SYSTEM)},
                           {"role": "user", "content": prompt}], schema=TESTS_SCHEMA)
     try:
         tests = json.loads(reply)["tests"]

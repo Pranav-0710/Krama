@@ -26,6 +26,17 @@ import urllib.request
 KRAMA_MODEL = "hf.co/CoBeDigger/krama-coder-1.5b"
 TIME_LIMIT = 600   # seconds to wait for one reply (a slow CPU can take a while)
 
+# The instruction Krama was trained with. krama sends it itself, so every
+# backend gives the model the same start, not only Ollama's Modelfile.
+KRAMA_SYSTEM = ("You are Krama, a Python and FastAPI coding assistant for beginners, "
+                "fine-tuned by CoBeDigger from Qwen2.5-Coder-1.5B-Instruct.")
+
+
+def krama_system(model):
+    """The instruction for this model: the 7B was trained with its own size in it."""
+    name = str(model).replace("\\", "/").rsplit("/", 1)[-1].lower()
+    return KRAMA_SYSTEM.replace("1.5B", "7B") if "7b" in name else KRAMA_SYSTEM
+
 
 class BackendError(Exception):
     """The engine is missing, not running, or gave a reply we cannot read.
@@ -39,6 +50,11 @@ class Backend:
 
     def chat(self, messages, schema=None):
         raise NotImplementedError
+
+    @property
+    def system(self):
+        """Krama's instruction for the model this backend runs."""
+        return krama_system(getattr(self, "model_file", None) or getattr(self, "model", ""))
 
     def close(self):
         """Stop anything the backend started. Nothing, by default."""
@@ -126,7 +142,10 @@ class LlamaServerBackend(Backend):
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         log = open(self.log_path, "wb")
         command = [str(self.server), "-m", str(self.model_file), "--host", "127.0.0.1",
-                   "--port", str(self.port), "-c", str(self.CONTEXT), "--no-webui", "--jinja"]
+                   "--port", str(self.port), "-c", str(self.CONTEXT), "--no-webui", "--jinja",
+                   # llama-server keeps old prompts in memory, up to 8 GB by default. With a 7B
+                   # model that filled a 16 GB laptop, so keep at most 1 GB.
+                   "--cache-ram", "1024"]
         flags = 0x08000000 if sys.platform == "win32" else 0   # no extra console window
         self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log,
                                         stderr=subprocess.STDOUT, creationflags=flags)

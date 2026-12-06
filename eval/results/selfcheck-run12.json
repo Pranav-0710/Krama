@@ -1,0 +1,320 @@
+[
+  {
+    "id": "py-group-by-first-letter",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Sure! Below is a Python function `group_by_first_letter(words)` that takes a list of strings and returns a dictionary where each key is a lowercase first letter, and each value is the list of words starting with that letter, in their original order. It also skips empty strings.\n\n```python\ndef group_by_first_letter(words):\n    result = {}\n    \n    for word in words:\n        if word:  # Skip empty strings\n            first_letter = word[0].lower()\n            if first_letter not in result:\n                result[first_letter] = []\n            result[first_letter].append(word)\n    \n    return result\n\n# Example usage:\nwords = [\"apple\", \"banana\", \"apricot\", \"cherry\", \"blueberry\", \"avocado\", \"\"]\ngrouped_words = group_by_first_letter(words)\nprint(grouped_words)\n```\n\n### Explanation:\n1. **Initialization**: We start by initializing an empty dictionary `result`.\n2. **Iteration**: We iterate over each word in the input list `words`.\n3. **Skip Empty Strings**: We check if the word is not empty using `if word:`.\n4. **Extract First Letter**: We extract the first letter of the word and convert it to lowercase using `word[0].lower()`.\n5. **Add to Dictionary**: If the first letter is not already a key in the dictionary, we add it with an empty list as its value. Then, we append the word to the list corresponding to its first letter.\n6. **Return Result**: Finally, we return the `result` dictionary.\n\n### Example Output:\nFor the input list `[\"apple\", \"banana\", \"apricot\", \"cherry\", \"blueberry\", \"avocado\", \"\"]`, the output will be:\n```python\n{\n    'a': ['apple', 'apricot', 'avocado'],\n    'b': ['banana', 'blueberry'],\n    'c': ['cherry']\n}\n```\n\nThis function ensures that words are grouped by their first letter and that empty strings are skipped.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-count-words",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Sure! Below is a Python function `count_words(text)` that counts how many times each word appears in the given text. It treats upper and lower case as the same word and returns the words in lowercase. Words are separated by spaces. An empty text gives an empty dictionary.\n\n```python\ndef count_words(text):\n    # Convert the text to lowercase to treat upper and lower case as the same\n    text = text.lower()\n    \n    # Split the text into words based on spaces\n    words = text.split()\n    \n    # Create a dictionary to store the word counts\n    word_count = {}\n    \n    # Iterate over each word in the list\n    for word in words:\n        # If the word is already in the dictionary, increment its count\n        if word in word_count:\n            word_count[word] += 1\n        # Otherwise, add the word to the dictionary with a count of 1\n        else:\n            word_count[word] = 1\n    \n    return word_count\n\n# Example usage:\ntext = \"Hello world hello\"\nprint(count_words(text))  # Output: {'hello': 2, 'world': 1}\n```\n\n### Explanation:\n1. **Convert to Lowercase**: The function first converts the entire text to lowercase using `text.lower()` to ensure that the word counting is case-insensitive.\n2. **Split the Text**: It then splits the text into individual words using `text.split()`, which splits the text at spaces.\n3. **Initialize Dictionary**: An empty dictionary `word_count` is created to store the count of each word.\n4. **Count Words**: The function iterates over each word in the list of words. If the word is already in the dictionary, its count is incremented. If it is not in the dictionary, it is added with a count of 1.\n5. **Return Dictionary**: Finally, the function returns the `word_count` dictionary containing the word counts.\n\nThis function should work correctly for the given requirements.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "warning",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-safe-divide",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Certainly! Here's a Python function `safe_divide(a, b)` that performs division but returns `None` if the divisor `b` is zero:\n\n```python\ndef safe_divide(a, b):\n    if b == 0:\n        return None\n    else:\n        return a / b\n\n# Example usage:\nresult = safe_divide(10, 2)\nprint(result)  # Output: 5.0\n\nresult = safe_divide(10, 0)\nprint(result)  # Output: None\n```\n\nThis function checks if `b` is zero before performing the division. If `b` is zero, it returns `None`. Otherwise, it returns the result of the division.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-flatten-one-level",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Sure! I'd be happy to help you write a Python function to flatten a list of lists. Here's a simple implementation that flattens the list only one level deep:\n\n```python\ndef flatten(lists):\n    \"\"\"\n    Flattens a list of lists by one level.\n    \n    Parameters:\n    lists (list of list): The list of lists to be flattened.\n    \n    Returns:\n    list: A new list with all the items from the nested lists, flattened by one level.\n    \"\"\"\n    flattened_list = []\n    for sublist in lists:\n        for item in sublist:\n            flattened_list.append(item)\n    return flattened_list\n\n# Example usage:\nnested_list = [[1, 2, 3], [4, 5], [6, 7, 8, 9]]\nflattened_list = flatten(nested_list)\nprint(flattened_list)  # Output: [1, 2, 3, 4, 5, 6, 7, 8, 9]\n```\n\n### Explanation:\n1. **Function Definition**: The function `flatten` takes a single parameter `lists`, which is expected to be a list of lists.\n2. **Initialization**: An empty list `flattened_list` is initialized to store the flattened items.\n3. **Nested Loops**: \n   - The outer loop iterates over each sublist in the `lists`.\n   - The inner loop iterates over each item in the current sublist.\n   - Each item is appended to `flattened_list`.\n4. **Return**: The function returns the `flattened_list` containing all the items from the nested lists, flattened by one level.\n\nThis function will work for any list of lists, flattening it only one level deep. If you need to flatten the list further, you would need to modify the function accordingly.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "warning",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-most-common",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Certainly! Below is a Python function `most_common(items)` that returns the item that appears most often in the list. If several items are tied, it returns the one that appears first in the list. It returns `None` for an empty list.\n\n```python\ndef most_common(items):\n    if not items:\n        return None\n    \n    item_count = {}\n    max_count = 0\n    most_common_item = None\n    \n    for item in items:\n        if item in item_count:\n            item_count[item] += 1\n        else:\n            item_count[item] = 1\n        \n        if item_count[item] > max_count:\n            max_count = item_count[item]\n            most_common_item = item\n    \n    return most_common_item\n\n# Example usage:\nitems = ['apple', 'banana', 'apple', 'orange', 'banana', 'apple']\nprint(most_common(items))  # Output: 'apple'\n```\n\n### Explanation:\n1. **Check for Empty List**: The function first checks if the list `items` is empty. If it is, it returns `None`.\n2. **Initialize Variables**: It initializes a dictionary `item_count` to keep track of the count of each item, a variable `max_count` to store the maximum count found, and a variable `most_common_item` to store the item with the maximum count.\n3. **Iterate Through List**: It iterates through each item in the list:\n   - If the item is already in the dictionary, it increments its count.\n   - If the item is not in the dictionary, it adds it with a count of 1.\n   - It updates `max_count` and `most_common_item` if the current item's count is greater than `max_count`.\n4. **Return Result**: Finally, it returns the item with the highest count. If there are multiple items with the same highest count, the one that appears first in the list is returned.\n\nThis function should work correctly for the given requirements.",
+    "passed": false,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-parse-config",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Certainly! Below is a Python function `parse_config` that reads a string `text`, parses each line to extract key-value pairs, and returns a dictionary. The function skips blank lines and lines that start with `#`. It also ensures that both keys and values are stripped of surrounding spaces.\n\n```python\ndef parse_config(text):\n    config_dict = {}\n    \n    for line in text.split('\\n'):\n        # Strip leading and trailing whitespace\n        line = line.strip()\n        \n        # Skip blank lines and lines starting with '#'\n        if not line or line.startswith('#'):\n            continue\n        \n        # Split the line on the first equals sign\n        parts = line.split('=', 1)\n        \n        if len(parts) == 2:\n            key, value = parts\n            # Strip surrounding spaces from key and value\n            key = key.strip()\n            value = value.strip()\n            config_dict[key] = value\n    \n    return config_dict\n\n# Example usage:\nconfig_text = \"\"\"\n# This is a comment\nkey1 = value1\nkey2 = value2 with spaces\nkey3 = value3=with=equals\n\"\"\"\n\nparsed_config = parse_config(config_text)\nprint(parsed_config)\n```\n\n### Explanation:\n1. **Initialization**: The function initializes an empty dictionary `config_dict` to store the parsed key-value pairs.\n2. **Line Processing**: It iterates over each line in the input `text` after splitting it by newline characters (`\\n`).\n3. **Whitespace Stripping**: Each line is stripped of leading and trailing whitespace using `strip()`.\n4. **Skipping Comments and Blank Lines**: The function checks if the line is blank or starts with `#` and skips it if true.\n5. **Splitting the Line**: Each line is split on the first equals sign (`=`) using `split('=', 1)`. This ensures that the value can contain equals signs without being split prematurely.\n6. **Storing Key-Value Pairs**: If the line contains exactly two parts (key and value), it strips any surrounding spaces from both and stores them in the dictionary.\n7. **Return**: Finally, the function returns the populated dictionary.\n\nThis function should work correctly for the given requirements and can be easily tested with different input strings.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "failed",
+    "tries": 2,
+    "notes": [
+      "  writing and running tests...",
+      "  tests: 5 of 5 of Krama's own tests failed (the code or the tests may be wrong)",
+      "  asking Krama to fix it (try 2 of 3)...",
+      "  the fix was not better, so krama kept the earlier answer"
+    ]
+  },
+  {
+    "id": "py-chunk",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Certainly! Below is a Python function `chunk` that splits a list into smaller lists of the given size. The last list may be shorter if the total number of items is not a multiple of the chunk size. An empty list will result in an empty list.\n\n```python\ndef chunk(items, size):\n    if size <= 0:\n        raise ValueError(\"Chunk size must be greater than 0\")\n    \n    return [items[i:i + size] for i in range(0, len(items), size)]\n\n# Example usage:\nitems = [1, 2, 3, 4, 5, 6, 7, 8, 9]\nsize = 3\nresult = chunk(items, size)\nprint(result)  # Output: [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\n\n# Example with an empty list\nempty_list = []\nresult = chunk(empty_list, size)\nprint(result)  # Output: []\n\n# Example with a chunk size of 1\nsingle_item_list = [1]\nresult = chunk(single_item_list, 1)\nprint(result)  # Output: [[1]]\n```\n\n### Explanation:\n1. **Input Validation**: The function first checks if the `size` is greater than 0. If not, it raises a `ValueError` because a chunk size of 0 or less doesn't make sense.\n2. **List Comprehension**: The function uses a list comprehension to create smaller lists. The `range(0, len(items), size)` generates indices starting from 0 up to the length of the list, incrementing by `size` each time.\n3. **Slicing**: For each index `i`, `items[i:i + size]` slices the list from index `i` to `i + size`, creating a chunk of the specified size.\n\nThis function handles edge cases such as empty lists and ensures that the last chunk is correctly sized even if the total number of items is not a multiple of the chunk size.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-dedupe",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Certainly! To create a function `dedupe(items)` that removes duplicates from a list while keeping the first occurrence of each item and preserving the original order, you can use a combination of a set to track seen items and a list to store the result. Here's how you can do it:\n\n```python\ndef dedupe(items):\n    seen = set()\n    result = []\n    \n    for item in items:\n        if item not in seen:\n            seen.add(item)\n            result.append(item)\n    \n    return result\n\n# Example usage:\nitems = [1, 2, 2, 3, 4, 4, 5]\nprint(dedupe(items))  # Output: [1, 2, 3, 4, 5]\n```\n\n### Explanation:\n1. **`seen` set**: This set will keep track of items that have already been encountered.\n2. **`result` list**: This list will store the items in the order they first appear.\n3. **Loop through `items`**: For each item in the input list:\n   - Check if the item is not in the `seen` set.\n   - If it's not in the set, add it to the `seen` set and append it to the `result` list.\n   - If it is in the set, skip it.\n\nThis approach ensures that each item appears only once in the result list and the original order is preserved.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-average-scores",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Sure! Let's write a Python function `average_scores(records)` that takes a list of records, where each record is a dictionary with a 'name' and a 'score'. The function will return a dictionary that maps each name to the average of that person's scores. If the input list is empty, the function will return an empty dictionary.\n\nHere's the implementation:\n\n```python\ndef average_scores(records):\n    # Dictionary to store the total scores and count of scores for each name\n    total_scores = {}\n    count_scores = {}\n    \n    # Iterate through each record in the list\n    for record in records:\n        name = record['name']\n        score = record['score']\n        \n        # Add the score to the total scores for this name\n        if name in total_scores:\n            total_scores[name] += score\n        else:\n            total_scores[name] = score\n        \n        # Increment the count of scores for this name\n        if name in count_scores:\n            count_scores[name] += 1\n        else:\n            count_scores[name] = 1\n    \n    # Dictionary to store the average scores\n    average_scores_dict = {}\n    \n    # Calculate the average score for each name\n    for name in total_scores:\n        average_scores_dict[name] = total_scores[name] / count_scores[name]\n    \n    return average_scores_dict\n\n# Example usage:\nrecords = [\n    {'name': 'Alice', 'score': 85},\n    {'name': 'Bob', 'score': 90},\n    {'name': 'Alice', 'score': 95},\n    {'name': 'Bob', 'score': 80},\n    {'name': 'Charlie', 'score': 75}\n]\n\nprint(average_scores(records))\n# Output: {'Alice': 90.0, 'Bob': 85.0, 'Charlie': 75.0}\n```\n\n### Explanation:\n1. **Initialization**: We initialize two dictionaries, `total_scores` and `count_scores`, to keep track of the total scores and the number of scores for each name, respectively.\n2. **Iteration**: We iterate through each record in the input list.\n3. **Updating Totals and Counts**: For each record, we update the `total_scores` dictionary by adding the score to the existing total for that name. We also update the `count_scores` dictionary by incrementing the count for that name.\n4. **Calculating Averages**: After processing all records, we calculate the average score for each name by dividing the total score by the count of scores.\n5. **Returning the Result**: Finally, we return the `average_scores_dict` which contains the average scores for each name.\n\nThis function handles the case where the input list is empty by returning an empty dictionary.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "warning",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-merge-totals",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Sure! Here's a Python function `merge_totals` that takes two dictionaries of numbers and returns a new dictionary. If a key is present in both dictionaries, the corresponding values are added together. The original dictionaries are not modified.\n\n```python\ndef merge_totals(a, b):\n    # Create a new dictionary to store the merged results\n    result = {}\n    \n    # Add all items from the first dictionary to the result\n    for key, value in a.items():\n        result[key] = value\n    \n    # Add items from the second dictionary, adding values if the key already exists\n    for key, value in b.items():\n        if key in result:\n            result[key] += value\n        else:\n            result[key] = value\n    \n    return result\n\n# Example usage:\ndict1 = {'a': 1, 'b': 2, 'c': 3}\ndict2 = {'b': 3, 'c': 4, 'd': 5}\n\nmerged_dict = merge_totals(dict1, dict2)\nprint(merged_dict)  # Output: {'a': 1, 'b': 5, 'c': 7, 'd': 5}\n```\n\nIn this function:\n1. We create an empty dictionary `result` to store the merged results.\n2. We iterate over the items in the first dictionary `a` and add them to `result`.\n3. We iterate over the items in the second dictionary `b`. If a key from `b` is already in `result`, we add the corresponding values. If not, we add the key-value pair from `b` to `result`.\n4. Finally, we return the `result` dictionary.\n\nThis ensures that the original dictionaries `a` and `b` are not modified, and a new dictionary with the merged totals is returned.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-to-snake-case",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Certainly! Below is a Python function `to_snake_case(name)` that converts a name from CamelCase or PascalCase to snake_case. If the name is already in snake_case or is empty, it will return the name unchanged.\n\n```python\ndef to_snake_case(name):\n    if not name:\n        return name\n    \n    # Check if the name is already in snake_case\n    if name.islower() and '_' in name:\n        return name\n    \n    # Convert to snake_case\n    snake_case_name = ''\n    for char in name:\n        if char.isupper():\n            snake_case_name += '_' + char.lower()\n        else:\n            snake_case_name += char\n    \n    # Remove leading underscore if present\n    if snake_case_name.startswith('_'):\n        snake_case_name = snake_case_name[1:]\n    \n    return snake_case_name\n\n# Example usage:\nprint(to_snake_case(\"HelloWorld\"))  # Output: hello_world\nprint(to_snake_case(\"helloWorld\"))  # Output: hello_world\nprint(to_snake_case(\"hello_world\")) # Output: hello_world\nprint(to_snake_case(\"\"))            # Output: \n```\n\n### Explanation:\n1. **Check if the name is empty**: If the input string is empty, return it as is.\n2. **Check if the name is already in snake_case**: If the name is already in lowercase and contains underscores, return it unchanged.\n3. **Convert to snake_case**:\n   - Iterate through each character in the input string.\n   - If the character is uppercase, prepend an underscore and convert it to lowercase.\n   - Otherwise, append the character as is.\n4. **Remove leading underscore**: If the resulting string starts with an underscore, remove it.\n\nThis function should handle the conversion correctly for various cases, including empty strings and strings that are already in snake_case.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-sum-numbers",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Sure! Below is a Python function `sum_numbers(text)` that takes a string of whole numbers separated by commas, ignores spaces, and ignores empty parts. If the input string is empty, it returns 0.\n\n```python\ndef sum_numbers(text):\n    # Remove spaces and split the text by commas\n    numbers = text.replace(' ', '').split(',')\n    \n    # Initialize the sum\n    total_sum = 0\n    \n    # Iterate through the list of numbers\n    for num in numbers:\n        # Ignore empty parts\n        if num:\n            # Convert the string to an integer and add to the total sum\n            total_sum += int(num)\n    \n    return total_sum\n\n# Example usage:\nprint(sum_numbers('1, 2,3'))  # Output: 6\nprint(sum_numbers('10, 20, 30'))  # Output: 60\nprint(sum_numbers(''))  # Output: 0\nprint(sum_numbers('1, , 2, 3'))  # Output: 6\n```\n\n### Explanation:\n1. **Remove spaces**: `text.replace(' ', '')` removes all spaces from the input string.\n2. **Split by commas**: `split(',')` splits the string into a list of substrings based on commas.\n3. **Initialize sum**: `total_sum = 0` initializes the sum to zero.\n4. **Iterate and sum**: The `for` loop iterates through each substring in the list. If the substring is not empty (`if num`), it converts the substring to an integer and adds it to `total_sum`.\n5. **Return the sum**: Finally, the function returns the total sum.\n\nThis function handles the requirements and edge cases as described.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-create-item",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application that meets your requirements. This app has one endpoint, `POST /items`, which accepts a JSON body with a `name` (text) and a `price` (number), and returns JSON with the same `name`, `price`, and an `id`. The `id` is auto-incremented starting from 1.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\nfrom typing import List, Optional\n\napp = FastAPI()\n\n# In-memory database to store items\nitems_db = []\nitem_id_counter = 1\n\nclass Item(BaseModel):\n    name: str\n    price: float\n\nclass ItemResponse(BaseModel):\n    id: int\n    name: str\n    price: float\n\n@app.post(\"/items/\", response_model=ItemResponse)\nasync def create_item(item: Item):\n    global item_id_counter\n    item_with_id = ItemResponse(id=item_id_counter, **item.dict())\n    items_db.append(item_with_id)\n    item_id_counter += 1\n    return item_with_id\n\n@app.get(\"/items/\", response_model=List[ItemResponse])\nasync def read_items():\n    return items_db\n\n# Run the app using Uvicorn\nif __name__ == \"__main__\":\n    import uvicorn\n    uvicorn.run(app, host=\"0.0.0.0\", port=8000)\n```\n\n### Explanation:\n\n1. **Imports**:\n   - `FastAPI` and `HTTPException` from `fastapi` for creating the app and handling exceptions.\n   - `BaseModel` from `pydantic` for defining data models.\n   - `List` and `Optional` from `typing` for type annotations.\n\n2. **Global Variables**:\n   - `items_db`: A list to store the items.\n   - `item_id_counter`: A counter to keep track of the item IDs.\n\n3. **Item Model**:\n   - `Item`: A Pydantic model for the input JSON body with `name` and `price`.\n\n4. **ItemResponse Model**:\n   - `ItemResponse`: A Pydantic model for the output JSON with `id`, `name`, and `price`.\n\n5. **Endpoints**:\n   - `POST /items/`: Accepts a JSON body with `name` and `price`, assigns an `id`, and returns the item with the `id`.\n   - `GET /items/`: Returns a list of all items.\n\n6. **Running the App**:\n   - The app is run using Uvicorn with `uvicorn.run(app, host=\"0.0.0.0\", port=8000)`.\n\n### Running the App:\n\nTo run the app, save the code in `main.py` and execute the following command in your terminal:\n\n```bash\nuvicorn main:app --reload\n```\n\nThis will start the FastAPI server, and you can test the endpoint using tools like Postman or curl.\n\n### Example Request:\n\nTo create an item, you can use curl:\n\n```bash\ncurl -X POST \"http://127.0.0.1:8000/items/\" -H \"Content-Type: application/json\" -d '{\"name\": \"Laptop\", \"price\": 999.99}'\n```\n\nThis will return:\n\n```json\n{\n  \"id\": 1,\n  \"name\": \"Laptop\",\n  \"price\": 999.99\n}\n```\n\nYou can then retrieve the item using:\n\n```bash\ncurl \"http://127.0.0.1:8000/items/\"\n```\n\nThis will return:\n\n```json\n[\n  {\n    \"id\": 1,\n    \"name\": \"Laptop\",\n    \"price\": 999.99\n  }\n]\n```\n\nThat's it! You now have a simple FastAPI app that can create and retrieve items with auto-incrementing IDs.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-health",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application with one endpoint, `GET /health`, that returns the JSON response `{\"status\": \"ok\"}`.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get(\"/health\")\ndef health_check():\n    return {\"status\": \"ok\"}\n```\n\nThis code defines a FastAPI application and a single endpoint `/health` that responds with a JSON object containing the key `\"status\"` with the value `\"ok\"`.\n\nTo run the FastAPI application, use the following command in your terminal:\n\n```bash\nuvicorn main:app --reload\n```\n\nThis command will start the FastAPI server, and you can access the `/health` endpoint by navigating to `http://127.0.0.1:8000/health` in your web browser or using a tool like `curl`:\n\n```bash\ncurl http://127.0.0.1:8000/health\n```\n\nYou should see the following JSON response:\n\n```json\n{\n    \"status\": \"ok\"\n}\n```\n\nThat's it! You've created a simple FastAPI application with a single health check endpoint.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-hello-path",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application with one endpoint, `GET /hello/{name}`, that returns a JSON response containing a greeting message using the name provided in the URL.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get(\"/hello/{name}\")\ndef read_hello(name: str):\n    return {\"message\": f\"Hello, {name}\"}\n\n# To run the app, use the following command in your terminal:\n# uvicorn main:app --reload\n```\n\nThis code defines a FastAPI application with one endpoint. The `@app.get(\"/hello/{name}\")` decorator specifies that the `read_hello` function should be called when a GET request is made to the `/hello/{name}` endpoint. The `{name}` part is a path parameter that will be captured from the URL and passed to the `read_hello` function as the `name` parameter.\n\nThe `read_hello` function returns a dictionary with a key `message` and a value that is a string formatted with the name provided in the URL.\n\nTo run the FastAPI application, you can use the following command in your terminal:\n\n```bash\nuvicorn main:app --reload\n```\n\nThis command starts the Uvicorn server, and the `--reload` flag enables auto-reload during development, so you don't have to restart the server manually every time you make changes to the code.\n\nOnce the server is running, you can access the endpoint by navigating to `http://127.0.0.1:8000/hello/Asha` in your web browser or using a tool like `curl` or Postman. You should see a JSON response like:\n\n```json\n{\n    \"message\": \"Hello, Asha\"\n}\n```\n\nThat's it! You've created a simple FastAPI application with one endpoint.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-add-query",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application with one endpoint, `GET /add`. This endpoint takes two whole numbers, `a` and `b`, from the URL query parameters and returns the sum of these numbers in JSON format.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, Query\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nclass AdditionResult(BaseModel):\n    result: int\n\n@app.get(\"/add\", response_model=AdditionResult)\nasync def add_numbers(a: int = Query(..., description=\"The first number\"), b: int = Query(..., description=\"The second number\")):\n    result = a + b\n    return {\"result\": result}\n\n# To run the app, use the following command in your terminal:\n# uvicorn main:app --reload\n```\n\n### Explanation:\n\n1. **Importing Required Modules**:\n   - `FastAPI` from `fastapi`: The main class to create the FastAPI application.\n   - `Query` from `fastapi`: To specify query parameters.\n   - `BaseModel` from `pydantic`: To define the response model.\n\n2. **Creating the FastAPI App**:\n   - `app = FastAPI()`: Creates an instance of the FastAPI application.\n\n3. **Defining the Response Model**:\n   - `AdditionResult` is a Pydantic model that defines the structure of the response. It has one field, `result`, which is an integer.\n\n4. **Defining the Endpoint**:\n   - `@app.get(\"/add\", response_model=AdditionResult)`: Defines a GET endpoint at `/add` and specifies that the response should be of type `AdditionResult`.\n   - `a: int = Query(..., description=\"The first number\")`: Specifies that the `a` parameter is required and is an integer.\n   - `b: int = Query(..., description=\"The second number\")`: Specifies that the `b` parameter is required and is an integer.\n   - `result = a + b`: Calculates the sum of `a` and `b`.\n   - `return {\"result\": result}`: Returns a JSON response with the sum.\n\n### Running the App:\n\nTo run the FastAPI application, use the following command in your terminal:\n\n```bash\nuvicorn main:app --reload\n```\n\nThis command will start the FastAPI server, and you can access the endpoint at `http://127.0.0.1:8000/add?a=2&b=3`. The response will be:\n\n```json\n{\n    \"result\": 5\n}\n```\n\nYou can also access the interactive API documentation at `http://127.0.0.1:8000/docs` to test the endpoint.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-get-item-404",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application that meets your requirements. This app will store two items with IDs 1 and 2, and it will have an endpoint to retrieve an item by its ID. If the ID does not exist, it will respond with a 404 status.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, HTTPException\n\napp = FastAPI()\n\n# In-memory database simulation\nitems = {\n    1: {\"id\": 1, \"name\": \"pen\"},\n    2: {\"id\": 2, \"name\": \"book\"}\n}\n\n@app.get(\"/items/{item_id}\")\nasync def read_item(item_id: int):\n    item = items.get(item_id)\n    if item is None:\n        raise HTTPException(status_code=404, detail=\"Item not found\")\n    return item\n\n# To run the app, use the following command in your terminal:\n# uvicorn main:app --reload\n```\n\n### Explanation:\n\n1. **Importing FastAPI and HTTPException**:\n   - `FastAPI` is the main class to create the app.\n   - `HTTPException` is used to raise exceptions for HTTP errors.\n\n2. **Creating the FastAPI app**:\n   - `app = FastAPI()` initializes the FastAPI application.\n\n3. **In-memory database simulation**:\n   - `items` is a dictionary that simulates a database. It contains two items with IDs 1 and 2.\n\n4. **Endpoint definition**:\n   - `@app.get(\"/items/{item_id}\")` defines a GET endpoint that takes an `item_id` as a path parameter.\n   - `async def read_item(item_id: int)` is the function that handles the request. It takes an `item_id` as an integer.\n   - `item = items.get(item_id)` retrieves the item from the dictionary using the provided `item_id`.\n   - If the item is not found (`item is None`), it raises an `HTTPException` with a 404 status code and a detail message \"Item not found\".\n   - If the item is found, it returns the item as JSON.\n\n### Running the App:\n\nTo run the app, use the following command in your terminal:\n\n```bash\nuvicorn main:app --reload\n```\n\nThis command will start the FastAPI server, and you can access the app at `http://127.0.0.1:8000`. You can test the endpoint by visiting `http://127.0.0.1:8000/items/1` and `http://127.0.0.1:8000/items/2`. If you visit `http://127.0.0.1:8000/items/3`, you should see a 404 error.\n\nThat's it! You have a simple FastAPI app that stores two items and retrieves them by their ID.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-create-user-201",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application with one endpoint, `POST /users`. This endpoint accepts a JSON body containing a `username` and returns the same `username` in JSON format with a status code of 201.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, Request\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nclass User(BaseModel):\n    username: str\n\n@app.post(\"/users\", status_code=201)\nasync def create_user(request: Request, user: User):\n    return {\"username\": user.username}\n\n# To run the app, use the following command in your terminal:\n# uvicorn main:app --reload\n```\n\n### Explanation:\n\n1. **Importing Libraries**:\n   - `FastAPI` and `Request` from `fastapi` for creating the FastAPI app and handling requests.\n   - `BaseModel` from `pydantic` for defining the data model for the request body.\n\n2. **Creating the FastAPI App**:\n   - `app = FastAPI()` initializes the FastAPI application.\n\n3. **Defining the Data Model**:\n   - `User` is a Pydantic model that defines the structure of the request body. It expects a `username` of type `str`.\n\n4. **Creating the Endpoint**:\n   - `@app.post(\"/users\", status_code=201)` defines a POST endpoint at `/users` with a status code of 201.\n   - `async def create_user(request: Request, user: User)` is the handler function for the endpoint. It takes a `Request` object and a `User` object as parameters.\n   - The function returns a dictionary containing the `username` from the `User` object.\n\n5. **Running the App**:\n   - To run the app, you can use the following command in your terminal:\n     ```bash\n     uvicorn main:app --reload\n     ```\n   - This command starts the Uvicorn server, and the `--reload` flag enables auto-reload during development.\n\n### Testing the Endpoint:\n\nYou can test the endpoint using tools like `curl` or Postman. Here is an example using `curl`:\n\n```bash\ncurl -X POST \"http://127.0.0.1:8000/users\" -H \"Content-Type: application/json\" -d '{\"username\": \"john_doe\"}'\n```\n\nThis should return:\n\n```json\n{\n  \"username\": \"john_doe\"\n}\n```\n\nAnd the status code should be `201 Created`.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-validate-price",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application with one endpoint, `POST /products`. This endpoint accepts a JSON body with a `name` (text) and a `price` (number), and returns the same `name` and `price` as JSON. If the `price` is less than or equal to zero, FastAPI will automatically reject the request with its usual validation error.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nclass Product(BaseModel):\n    name: str\n    price: float\n\n@app.post(\"/products/\")\nasync def create_product(product: Product):\n    if product.price <= 0:\n        raise HTTPException(status_code=400, detail=\"Price must be greater than zero\")\n    return product\n\n# To run the app, use the following command in your terminal:\n# uvicorn main:app --reload\n```\n\n### Explanation:\n\n1. **Importing Libraries**:\n   - `FastAPI` and `HTTPException` from `fastapi` for creating the app and handling exceptions.\n   - `BaseModel` from `pydantic` for defining the data model.\n\n2. **Creating the FastAPI App**:\n   - `app = FastAPI()` initializes the FastAPI application.\n\n3. **Defining the Data Model**:\n   - `Product` is a Pydantic model that defines the structure of the JSON body. It has two fields: `name` (a string) and `price` (a float).\n\n4. **Creating the Endpoint**:\n   - `@app.post(\"/products/\")` defines a POST endpoint at `/products`.\n   - `async def create_product(product: Product)` is the handler function for the endpoint. It takes a `Product` object as input.\n   - Inside the function, it checks if the `price` is less than or equal to zero. If it is, it raises an `HTTPException` with a status code of 400 and a detail message.\n   - If the `price` is valid, it returns the `product` object.\n\n5. **Running the App**:\n   - To run the app, you can use the following command in your terminal:\n     ```bash\n     uvicorn main:app --reload\n     ```\n   - This command starts the Uvicorn server, and the `--reload` flag enables auto-reload during development.\n\nNow, you can test your FastAPI app by sending a POST request to `http://127.0.0.1:8000/products/` with a JSON body like this:\n\n```json\n{\n    \"name\": \"Laptop\",\n    \"price\": 999.99\n}\n```\n\nIf the price is greater than zero, you will receive a response with the same JSON body. If the price is less than or equal to zero, you will receive a validation error.",
+    "passed": false,
+    "check": "passed",
+    "krama_tests": "failed",
+    "tries": 2,
+    "notes": [
+      "  writing and running tests...",
+      "  tests: 2 of 4 of Krama's own tests failed (the code or the tests may be wrong)",
+      "  asking Krama to fix it (try 2 of 3)...",
+      "  the fix was not better, so krama kept the earlier answer"
+    ]
+  },
+  {
+    "id": "api-search-default",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application that meets your requirements. This app has one endpoint, `GET /search`, which takes a required query parameter `q` (text) and an optional query parameter `limit` (whole number). If `limit` is not provided, it defaults to 10.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, Query\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nclass SearchResponse(BaseModel):\n    q: str\n    limit: int\n\n@app.get(\"/search\", response_model=SearchResponse)\nasync def search(q: str, limit: int = Query(10, ge=1)):\n    return {\"q\": q, \"limit\": limit}\n\n# To run the app, use the following command in your terminal:\n# uvicorn main:app --reload\n```\n\n### Explanation:\n\n1. **Importing Libraries**:\n   - `FastAPI` and `Query` from `fastapi` for creating the FastAPI app and handling query parameters.\n   - `BaseModel` from `pydantic` for defining the response model.\n\n2. **Creating the FastAPI App**:\n   - `app = FastAPI()` initializes the FastAPI application.\n\n3. **Defining the Response Model**:\n   - `SearchResponse` is a Pydantic model that defines the structure of the response. It includes two fields: `q` (a string) and `limit` (an integer).\n\n4. **Creating the Endpoint**:\n   - `@app.get(\"/search\", response_model=SearchResponse)` defines a GET endpoint at `/search` and specifies that the response should be validated against the `SearchResponse` model.\n   - `q: str` is a required query parameter of type string.\n   - `limit: int = Query(10, ge=1)` is an optional query parameter of type integer with a default value of 10. The `ge=1` ensures that the value of `limit` is at least 1.\n\n5. **Returning the Response**:\n   - The function returns a dictionary with the keys `q` and `limit`, which are then validated and converted to JSON by FastAPI.\n\n### Running the App:\n\nTo run the app, use the following command in your terminal:\n\n```bash\nuvicorn main:app --reload\n```\n\nThis command starts the FastAPI server, and you can access the `/search` endpoint by navigating to `http://127.0.0.1:8000/search?q=tea` in your web browser or using a tool like `curl` or Postman.\n\nFor example, using `curl`:\n\n```bash\ncurl \"http://127.0.0.1:8000/search?q=tea\"\n```\n\nThis will return:\n\n```json\n{\n  \"q\": \"tea\",\n  \"limit\": 10\n}\n```\n\nIf you provide a `limit` value:\n\n```bash\ncurl \"http://127.0.0.1:8000/search?q=tea&limit=5\"\n```\n\nThis will return:\n\n```json\n{\n  \"q\": \"tea\",\n  \"limit\": 5\n}\n```\n\nThat's it! You now have a basic FastAPI app with a single endpoint that handles query parameters as specified.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-notes-delete",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application that meets your requirements. This app will keep notes in memory and handle `POST` and `DELETE` requests as specified.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\nfrom typing import Dict, Optional\n\napp = FastAPI()\n\n# In-memory storage for notes\nnotes: Dict[int, str] = {}\nnext_id = 1\n\nclass Note(BaseModel):\n    text: str\n\n@app.post(\"/notes/\", response_model=Dict[str, str])\nasync def create_note(note: Note):\n    global next_id\n    notes[next_id] = note.text\n    response = {\"id\": next_id, \"text\": note.text}\n    next_id += 1\n    return response\n\n@app.delete(\"/notes/{note_id}\", status_code=204)\nasync def delete_note(note_id: int):\n    if note_id not in notes:\n        raise HTTPException(status_code=404, detail=\"Note not found\")\n    del notes[note_id]\n    return {\"detail\": \"Note deleted\"}\n\n# Run the app with Uvicorn\nif __name__ == \"__main__\":\n    import uvicorn\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n```\n\n### Explanation:\n\n1. **Imports**:\n   - `FastAPI` and `HTTPException` from `fastapi`.\n   - `BaseModel` from `pydantic` to define the data model for the note.\n   - `Dict` and `Optional` from `typing` for type annotations.\n\n2. **In-memory storage**:\n   - `notes`: A dictionary to store notes with their IDs as keys.\n   - `next_id`: A variable to keep track of the next available ID.\n\n3. **Note model**:\n   - `Note` class that inherits from `BaseModel` and defines a single field `text`.\n\n4. **Endpoints**:\n   - `POST /notes/`: Accepts a JSON body with `text` and returns a JSON with an `id` and the `text`. The `id` starts at 1 and increments by 1 for each new note.\n   - `DELETE /notes/{note_id}/`: Deletes the note with the specified `note_id` and returns a status code of 204. If the note does not exist, it raises an HTTP 404 exception.\n\n5. **Running the app**:\n   - The app is run using Uvicorn with the command `uvicorn main:app --reload` in the terminal.\n\nTo test the app, you can use tools like `curl` or Postman. Here are some example commands:\n\n- **Create a note**:\n  ```bash\n  curl -X POST \"http://127.0.0.1:8000/notes/\" -H \"Content-Type: application/json\" -d '{\"text\": \"Hello, world!\"}'\n  ```\n\n- **Delete a note**:\n  ```bash\n  curl -X DELETE \"http://127.0.0.1:8000/notes/1\"\n  ```\n\nThis is a basic implementation and does not include features like persistence or error handling beyond what you requested. You can expand upon this as needed.",
+    "passed": false,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-tasks-filter",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application that meets your requirements. This app will store tasks in memory and provide endpoints to retrieve them based on their `done` status.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, Query\nfrom typing import List, Dict\n\napp = FastAPI()\n\n# In-memory storage for tasks\ntasks = [\n    {\"id\": 1, \"title\": \"write\", \"done\": True},\n    {\"id\": 2, \"title\": \"test\", \"done\": False},\n    {\"id\": 3, \"title\": \"ship\", \"done\": False},\n]\n\n@app.get(\"/tasks\", response_model=List[Dict])\nasync def get_tasks(done: bool = Query(None)):\n    if done is None:\n        return tasks\n    else:\n        return [task for task in tasks if task[\"done\"] == done]\n\n# Run the app with Uvicorn\nif __name__ == \"__main__\":\n    import uvicorn\n    uvicorn.run(app, host=\"127.0.0.1\", port=8000)\n```\n\n### Explanation:\n\n1. **Importing Libraries**:\n   - `FastAPI` and `Query` from `fastapi` for creating the API.\n   - `List` and `Dict` from `typing` for type annotations.\n\n2. **Creating the FastAPI App**:\n   - `app = FastAPI()` initializes the FastAPI application.\n\n3. **In-memory Storage**:\n   - `tasks` is a list of dictionaries, each representing a task with `id`, `title`, and `done`.\n\n4. **GET Endpoint**:\n   - `@app.get(\"/tasks\", response_model=List[Dict])` defines a GET endpoint at `/tasks` that returns a list of tasks.\n   - `done: bool = Query(None)` is an optional query parameter that filters tasks based on their `done` status.\n   - If `done` is `None`, it returns all tasks.\n   - If `done` is provided, it filters and returns only the tasks where the `done` status matches.\n\n5. **Running the App**:\n   - The `if __name__ == \"__main__\":` block runs the app using Uvicorn when the script is executed directly.\n\n### Running the App:\n\nTo run the app, execute the following command in your terminal:\n\n```bash\nuvicorn main:app --reload\n```\n\nThis will start the FastAPI server on `http://127.0.0.1:8000`. You can access the API documentation at `http://127.0.0.1:8000/docs`.\n\n### Testing the API:\n\n- To get all tasks:\n  ```\n  GET http://127.0.0.1:8000/tasks\n  ```\n\n- To get tasks where `done` is `true`:\n  ```\n  GET http://127.0.0.1:8000/tasks?done=true\n  ```\n\n- To get tasks where `done` is `false`:\n  ```\n  GET http://127.0.0.1:8000/tasks?done=false\n  ```\n\nThis should give you a good starting point for working with FastAPI and handling simple data storage and retrieval.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-counter-put",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application that meets your requirements. This app will keep a counter in memory and allow you to get and update its value via HTTP requests.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```bash\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\n# Initialize the counter\ncounter = 0\n\n# Define a Pydantic model for the request body\nclass CounterUpdate(BaseModel):\n    value: int\n\n# GET endpoint to retrieve the current counter value\n@app.get(\"/counter\")\nasync def get_counter():\n    return {\"value\": counter}\n\n# PUT endpoint to update the counter value\n@app.put(\"/counter\")\nasync def update_counter(update: CounterUpdate):\n    global counter\n    counter = update.value\n    return {\"value\": counter}\n\n# Run the app using Uvicorn\nif __name__ == \"__main__\":\n    import uvicorn\n    uvicorn.run(app, host=\"0.0.0.0\", port=8000)\n```\n\n### Explanation:\n\n1. **Importing Libraries**:\n   - `FastAPI` and `HTTPException` from `fastapi` for creating the API and handling exceptions.\n   - `BaseModel` from `pydantic` for defining the request body schema.\n\n2. **Initializing the Counter**:\n   - A global variable `counter` is initialized to 0.\n\n3. **Defining the Pydantic Model**:\n   - `CounterUpdate` is a Pydantic model that defines the structure of the request body. It expects a single field `value` of type `int`.\n\n4. **GET Endpoint**:\n   - The `@app.get(\"/counter\")` decorator defines a GET endpoint that returns the current value of the counter in JSON format.\n\n5. **PUT Endpoint**:\n   - The `@app.put(\"/counter\")` decorator defines a PUT endpoint that accepts a JSON body with a `value` field. It updates the global `counter` variable with the new value and returns the updated value in JSON format.\n\n6. **Running the App**:\n   - The `if __name__ == \"__main__\":` block runs the app using Uvicorn when the script is executed directly.\n\n### Running the App:\n\nTo run the app, execute the following command in your terminal:\n\n```bash\nuvicorn main:app --reload\n```\n\nThis will start the FastAPI server on `http://127.0.0.1:8000`. You can then use a tool like `curl` or Postman to interact with the API.\n\n- To get the current counter value:\n  ```bash\n  curl http://127.0.0.1:8000/counter\n  ```\n\n- To update the counter value:\n  ```bash\n  curl -X PUT -H \"Content-Type: application/json\" -d '{\"value\": 10}' http://127.0.0.1:8000/counter\n  ```\n\nThis will update the counter to 10 and return the updated value in JSON format.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-whoami-header",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Sure! Below is a simple FastAPI application that meets your requirements. This app has one endpoint, `GET /whoami`, which reads the `X-User` header from the request. If the header is present, it returns a JSON response with the user's name. If the header is missing, it responds with a 401 status code.\n\nFirst, make sure you have FastAPI and Uvicorn installed. You can install them using pip:\n\n```sh\npip install fastapi uvicorn\n```\n\nNow, create a Python file, for example, `main.py`, and add the following code:\n\n```python\nfrom fastapi import FastAPI, HTTPException, Request\n\napp = FastAPI()\n\n@app.get(\"/whoami\")\nasync def whoami(request: Request):\n    user_header = request.headers.get(\"x-user\")\n    if user_header:\n        return {\"user\": user_header}\n    else:\n        raise HTTPException(status_code=401, detail=\"User header is missing\")\n\n# To run the app, use the following command in your terminal:\n# uvicorn main:app --reload\n```\n\n### Explanation:\n\n1. **Importing Required Modules**:\n   - `FastAPI`: The main class to create the FastAPI application.\n   - `HTTPException`: To raise an exception for missing headers.\n   - `Request`: To access the request headers.\n\n2. **Creating the FastAPI App**:\n   - `app = FastAPI()`: Initializes the FastAPI application.\n\n3. **Defining the Endpoint**:\n   - `@app.get(\"/whoami\")`: Defines a GET endpoint at `/whoami`.\n   - `async def whoami(request: Request)`: Asynchronous function to handle the request.\n\n4. **Reading the Header**:\n   - `user_header = request.headers.get(\"x-user\")`: Retrieves the value of the `X-User` header from the request.\n\n5. **Handling the Response**:\n   - If the `X-User` header is present, it returns a JSON response with the user's name.\n   - If the `X-User` header is missing, it raises an `HTTPException` with a 401 status code and a detail message.\n\n### Running the App:\n\nTo run the FastAPI app, use the following command in your terminal:\n\n```sh\nuvicorn main:app --reload\n```\n\nThis command will start the FastAPI server, and you can access the endpoint at `http://127.0.0.1:8000/whoami`. If you include the `X-User` header in your request, it will return the user's name. If the header is missing, it will return a 401 status code.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  }
+]

@@ -14,16 +14,11 @@ import shutil
 import sys
 from pathlib import Path
 
-from krama_cli.backends import BACKENDS, KRAMA_MODEL, BackendError, make_backend
+from krama_cli.backends import BACKENDS, KRAMA_MODEL, KRAMA_SYSTEM, BackendError, make_backend
 from krama_cli.check import CheckResult, check, defines_something, extract_code
 from krama_cli.selftest import evaluate, self_test
 
 TRIES = 3   # the first answer plus up to two fixes
-
-# The instruction Krama was trained with. krama sends it itself, so every
-# backend gives the model the same start, not only Ollama's Modelfile.
-KRAMA_SYSTEM = ("You are Krama, a Python and FastAPI coding assistant for beginners, "
-                "fine-tuned by CoBeDigger from Qwen2.5-Coder-1.5B-Instruct.")
 
 FIX_REQUEST = (
     "I ran your code and it failed with this error:\n"
@@ -32,8 +27,9 @@ FIX_REQUEST = (
 )
 
 
-def start_conversation(question):
-    return [{"role": "system", "content": KRAMA_SYSTEM},
+def start_conversation(question, system=KRAMA_SYSTEM):
+    """`system`: the backend's line (backend.system), which names the model's size."""
+    return [{"role": "system", "content": system},
             {"role": "user", "content": question}]
 
 
@@ -95,7 +91,7 @@ def answer_with_check(question, backend, python, approve, tries=TRIES, say=print
        wrong test cannot make good code worse.
     `approve()` is asked once, before any code runs, and covers the fixes too.
     """
-    messages = start_conversation(question)
+    messages = start_conversation(question, getattr(backend, "system", KRAMA_SYSTEM))
     answer = backend.chat(messages)
     code = extract_code(answer)
     if code.strip() and not defines_something(code):
@@ -252,7 +248,7 @@ def main():
     def one(question):
         say("  thinking...")
         if args.no_check:
-            print(backend.chat(start_conversation(question)).strip())
+            print(backend.chat(start_conversation(question, backend.system)).strip())
             return
         show(*answer_with_check(question, backend, args.python, approve, say=say, use_tests=not args.no_tests))
 

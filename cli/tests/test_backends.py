@@ -83,3 +83,12 @@ def test_unknown_backend_is_refused():
     with pytest.raises(BackendError, match="Unknown backend"):
         make_backend("nope")
     assert isinstance(make_backend("ollama"), OllamaBackend)
+
+
+def test_the_system_line_names_the_model_size():
+    seven = backends.KRAMA_SYSTEM.replace("1.5B", "7B")
+    assert backends.krama_system(r"C:\models\krama-coder-7b-r5-q4_k_m.gguf") == seven
+    assert backends.krama_system("models/krama-coder-1.5b-r5-q4_k_m.gguf") == backends.KRAMA_SYSTEM
+    assert backends.krama_system(r"C:\7b-folder\krama-coder-1.5b.gguf") == backends.KRAMA_SYSTEM   # the file name counts
+    assert OllamaBackend().system == backends.KRAMA_SYSTEM
+    assert OllamaBackend(model="krama-7b").system == seven

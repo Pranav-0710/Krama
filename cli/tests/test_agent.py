@@ -133,6 +133,37 @@ def test_the_same_failed_change_is_not_retried(project):
     assert "already tried exactly this" in model.seen[2]
 
 
+def test_a_fix_undo_fix_loop_is_refused(project):
+    wrong = fix_action(old="return a - b", new="return a * b")
+    undo = fix_action(old="return a * b", new="return a - b")
+    model = ScriptedModel(wrong, undo, wrong)
+    run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None)
+    assert "exactly the same as after an earlier change" in model.seen[3]
+    assert (project / "calc.py").read_text() == "def add(a, b):\n    return a - b\n"   # not changed again
+
+
+def test_one_undo_back_to_the_start_is_allowed(project):
+    wrong = fix_action(old="return a - b", new="return a * b")
+    undo = fix_action(old="return a * b", new="return a - b")
+    model = ScriptedModel(wrong, undo, fix_action())
+    result = run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "solved" and len(result.edits) == 3
+
+
+def test_rerunning_unchanged_tests_is_refused(project):
+    model = ScriptedModel({"thought": "check", "tool": "run_tests"})
+    run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None)
+    assert "Nothing has changed since the tests last ran" in model.seen[1]
+
+
+def test_three_wasted_steps_in_a_row_get_a_plain_push(project):
+    rerun = {"thought": "check", "tool": "run_tests"}
+    model = ScriptedModel(rerun, rerun, rerun)
+    run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None)
+    assert "in a row that did nothing" not in model.seen[2]
+    assert "3 steps in a row that did nothing" in model.seen[3]
+
+
 def test_empty_old_adds_new_code_at_the_end(tmp_path):
     (tmp_path / "calc.py").write_text("def add(a, b):\n    return a + b\n")
     (tmp_path / "test_calc.py").write_text("from calc import multiply\n\ndef test_m():\n    assert multiply(2, 3) == 6\n")

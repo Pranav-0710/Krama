@@ -1,0 +1,11 @@
+fresh-min-index        no     agent:stopped  steps 15 edits 3  484s
+fresh-only-even        SOLVED agent:solved   steps  2 edits 1  25s
+fresh-initials         SOLVED agent:solved   steps  2 edits 1  23s
+fresh-countdown        no     agent:stopped  steps 15 edits 2  487s
+fresh-add-leap         SOLVED agent:solved   steps  3 edits 1  31s
+fresh-add-size         SOLVED agent:solved   steps  3 edits 1  26s
+fresh-add-clamp        SOLVED agent:solved   steps  3 edits 1  28s
+fresh-api-greet        SOLVED agent:solved   steps  2 edits 1  29s
+fresh-api-count        SOLVED agent:solved   steps  3 edits 1  31s
+fresh-discount         no     agent:stopped  steps 15 edits 2  544s
+krama-7b-r5-v4-heldout2: solved 7/10; average 171s per project
