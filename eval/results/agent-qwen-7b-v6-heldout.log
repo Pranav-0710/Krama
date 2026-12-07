@@ -1,0 +1,11 @@
+held-max               SOLVED agent:solved   steps  2 edits 1  71s
+held-clean-name        SOLVED agent:solved   steps  2 edits 1  218s
+held-last-item         SOLVED agent:solved   steps  2 edits 1  135s
+held-count-letters     SOLVED agent:solved   steps  2 edits 1  90s
+held-api-square        SOLVED agent:solved   steps  2 edits 1  60s
+held-percent           SOLVED agent:solved   steps  2 edits 1  38s
+held-palindrome        SOLVED agent:solved   steps  4 edits 1  63s
+held-api-delete        no     agent:stopped  steps 15 edits 4  586s
+held-area              SOLVED agent:solved   steps  1 edits 1  18s
+held-tax               no     agent:stopped  steps 15 edits 3  362s
+qwen-7b-v6-heldout: solved 8/10; average 164s per project
