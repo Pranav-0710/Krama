@@ -1,0 +1,7 @@
+held-max               SOLVED agent:solved   steps  2 edits 1  58s
+held-clean-name        SOLVED agent:solved   steps  2 edits 1  26s
+held-last-item         SOLVED agent:solved   steps  2 edits 1  28s
+held-count-letters     SOLVED agent:solved   steps  2 edits 1  35s
+held-api-square        SOLVED agent:solved   steps  2 edits 1  42s
+held-percent           SOLVED agent:solved   steps  2 edits 1  42s
+held-palindrome        SOLVED agent:solved   steps  4 edits 1  65s

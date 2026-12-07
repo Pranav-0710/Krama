@@ -150,6 +150,63 @@ def test_one_undo_back_to_the_start_is_allowed(project):
     assert result.status == "solved" and len(result.edits) == 3
 
 
+def test_new_lines_get_the_indentation_old_left_out(tmp_path):
+    (tmp_path / "stats.py").write_text("def average(values):\n    return sum(values) / len(values)\n")
+    (tmp_path / "test_stats.py").write_text("from stats import average\n\ndef test_empty():\n    assert average([]) == 0\n")
+    # What the 7B really sent: `old` without its 4 leading spaces, `new` indented from column 0.
+    model = ScriptedModel(fix_action("stats.py", "return sum(values) / len(values)",
+                                     "if len(values) == 0:\n    return 0\nelse:\n    return sum(values) / len(values)"))
+    result = run_agent("fix it", tmp_path, model, PYTHON, yes, say=lambda text: None)
+    assert (tmp_path / "stats.py").read_text() == ("def average(values):\n    if len(values) == 0:\n        return 0\n"
+                                                   "    else:\n        return sum(values) / len(values)\n")
+    assert result.status == "solved"
+
+
+def test_a_part_of_a_line_is_still_replaced_exactly(project):
+    model = ScriptedModel(fix_action(old="a - b", new="a + b"))
+    assert run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None).status == "solved"
+
+
+def test_library_warnings_are_not_shown(tmp_path):
+    from krama_cli.agent import run_project_tests
+    (tmp_path / "noisy.py").write_text("import warnings\nwarnings.warn('use httpx2 instead', DeprecationWarning)\n")
+    (tmp_path / "test_noisy.py").write_text("import noisy\n\ndef test_x():\n    assert 1 == 2\n")
+    output = run_project_tests(tmp_path, PYTHON).output
+    assert "assert 1 == 2" in output and "httpx2" not in output
+
+
+def test_the_failed_version_note_quotes_the_error():
+    from krama_cli.agent import error_lines
+    output = ("E     File \"app.py\", line 13\nE   SyntaxError: invalid syntax\n--- Captured stderr ---\n"
+              "some warning\nmore\n=== short test summary info ===\nERROR test_app.py\n1 error in 2.05s")
+    assert error_lines(output) == "E     File \"app.py\", line 13\nE   SyntaxError: invalid syntax"
+    assert error_lines("a\nb") == "a\nb"
+
+
+def test_python_import_steps_are_hidden():
+    from krama_cli.agent import hide_library_frames
+    lines = ["<frozen importlib._bootstrap>:1387: in _gcd_import", "    ???", "test_app.py:2: in <module>",
+             "    from app import app", "E   SyntaxError: invalid syntax"]
+    assert hide_library_frames(lines) == ["(1 steps outside the project hidden)", "test_app.py:2: in <module>",
+                                          "    from app import app", "E   SyntaxError: invalid syntax"]
+
+
+def test_a_prompt_too_long_for_the_engine_drops_old_steps(project):
+    from krama_cli.backends import PromptTooLong
+
+    class SmallEngine(ScriptedModel):
+        """Like llama-server with a small context: more than 6 messages do not fit."""
+        def chat(self, messages, schema=None):
+            if len(messages) > 6:
+                raise PromptTooLong("request exceeds the available context size")
+            return super().chat(messages, schema)
+
+    read = {"thought": "look", "tool": "read_file", "path": "test_calc.py"}
+    model = SmallEngine(read, {"thought": "look", "tool": "read_file", "path": "calc.py"}, read, fix_action())
+    result = run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "solved"            # steps 3 and 4 still ran, with the oldest step left out
+
+
 def test_rerunning_unchanged_tests_is_refused(project):
     model = ScriptedModel({"thought": "check", "tool": "run_tests"})
     run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None)

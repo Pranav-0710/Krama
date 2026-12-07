@@ -1,0 +1,64 @@
+bug-add                SOLVED agent:solved   steps  2 edits 1  27s
+bug-sum-to             SOLVED agent:solved   steps  2 edits 1  21s
+bug-adult              SOLVED agent:solved   steps  2 edits 1  16s
+bug-import             SOLVED agent:solved   steps  1 edits 1  13s
+bug-average-empty      SOLVED agent:solved   steps  2 edits 1  22s
+bug-reverse            SOLVED agent:solved   steps  2 edits 1  19s
+bug-key-typo           SOLVED agent:solved   steps  1 edits 1  18s
+bug-vowels             SOLVED agent:solved   steps  2 edits 1  18s
+bug-api-path           SOLVED agent:solved   steps  2 edits 1  24s
+bug-api-201            SOLVED agent:solved   steps  4 edits 3  56s
+bug-mutates-input      SOLVED agent:solved   steps  2 edits 1  16s
+bug-two-files          no     agent:stopped  steps 15 edits 0  178s
+feat-multiply          SOLVED agent:solved   steps  2 edits 1  22s
+feat-is-even           SOLVED agent:solved   steps  1 edits 1  14s
+feat-default           SOLVED agent:solved   steps  1 edits 1  12s
+Traceback (most recent call last):
+  File "Z:\PROJECTS\PROJECTS\krama\cli\krama_cli\backends.py", line 191, in chat
+    with urllib.request.urlopen(request, timeout=TIME_LIMIT) as response:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 515, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 532, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 1373, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 1348, in do_open
+    r = h.getresponse()
+        ^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\http\client.py", line 1450, in getresponse
+    response.begin()
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\http\client.py", line 336, in begin
+    version, status, reason = self._read_status()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\http\client.py", line 297, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\socket.py", line 720, in readinto
+    return self._sock.recv_into(b)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+TimeoutError: timed out
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "Z:\PROJECTS\PROJECTS\krama\eval\agent_bench.py", line 98, in <module>
+    main()
+  File "Z:\PROJECTS\PROJECTS\krama\eval\agent_bench.py", line 77, in main
+    result = run_agent(task["request"], folder, backend, sys.executable,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "Z:\PROJECTS\PROJECTS\krama\cli\krama_cli\agent.py", line 371, in run_agent
+    reply = backend.chat(messages[:2] + messages[2:][-12:], schema=STEP_SCHEMA)   # keep the prompt short
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "Z:\PROJECTS\PROJECTS\krama\cli\krama_cli\backends.py", line 197, in chat
+    raise BackendError(f"The built-in engine did not answer within {TIME_LIMIT} seconds.") from error
+krama_cli.backends.BackendError: The built-in engine did not answer within 600 seconds.

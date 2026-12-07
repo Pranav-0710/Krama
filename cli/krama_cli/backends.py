@@ -45,6 +45,10 @@ class BackendError(Exception):
     """
 
 
+class PromptTooLong(BackendError):
+    """The messages do not fit in the engine's context. Send fewer and try again."""
+
+
 class Backend:
     name = "backend"
 
@@ -192,6 +196,8 @@ class LlamaServerBackend(Backend):
                 raw = response.read()
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace").strip()
+            if "exceed_context_size" in detail:
+                raise PromptTooLong(f"The prompt is too long for the built-in engine: {detail}") from error
             raise BackendError(f"The built-in engine answered with an error ({error.code}): {detail}") from error
         except (TimeoutError, socket.timeout) as error:
             raise BackendError(f"The built-in engine did not answer within {TIME_LIMIT} seconds.") from error

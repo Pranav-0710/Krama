@@ -115,9 +115,10 @@ def run_project_tests(project, python):
         copy = Path(folder) / "project"
         shutil.copytree(project, copy, ignore=shutil.ignore_patterns(*SKIP))
         try:
-            # Short tracebacks and no warnings summary: the last MAX_TEST_LINES lines
-            # should show the failing test, not library internals.
-            code, output = run_contained(copy, python, args=["-m", "pytest", "-q", "--no-header", "--tb=short",
+            # Short tracebacks and no warnings: the last MAX_TEST_LINES lines should show
+            # the failing test, not library internals. (-W ignore: a library's deprecation
+            # warning once made the 7B try to "fix" the test file instead of its own error.)
+            code, output = run_contained(copy, python, args=["-W", "ignore", "-m", "pytest", "-q", "--no-header", "--tb=short",
                                                              "-p", "no:cacheprovider", "-p", "no:warnings"],
                                          timeout=TEST_TIME_LIMIT, all_output=True)
         except subprocess.TimeoutExpired:
@@ -130,7 +131,13 @@ def run_project_tests(project, python):
     return TestRun(code == 0, "\n".join(lines[-MAX_TEST_LINES:]))
 
 
-OUTSIDE_STEP = re.compile(r"^(\.\.[\\/]|[A-Za-z]:[\\/]|/).*:\d+: in \S")
+OUTSIDE_STEP = re.compile(r"^(\.\.[\\/]|[A-Za-z]:[\\/]|/|<frozen ).*:\d+: in \S")
+
+
+def error_lines(output, most=6):
+    """The lines that say what went wrong (pytest starts them with 'E '), else the last lines."""
+    found = [line for line in output.splitlines() if line.startswith("E ")]
+    return "\n".join(found[:most] if found else output.splitlines()[-most:])
 
 
 def hide_library_frames(lines):
@@ -202,7 +209,7 @@ class Tools:
         self.edits.append(path)
         self.last_tests = run_project_tests(self.project, self.python)
         if not self.last_tests.passed:
-            self.failed.setdefault(path, {})[after] = "\n".join(self.last_tests.output.splitlines()[-6:])
+            self.failed.setdefault(path, {})[after] = error_lines(self.last_tests.output)
         verdict = "All tests pass." if self.last_tests.passed else "Tests still fail:"
         return f"Changed {path}. {verdict}\n{self.last_tests.output}"
 
@@ -226,6 +233,14 @@ class Tools:
         if count > 1:
             return f"That `old` text appears {count} times in {path}. Include more lines so it appears once."
         if count == 1:
+            start = text.index(old)
+            before = text[text.rfind("\n", 0, start) + 1:start]
+            if before and not before.strip() and "\n" in new:
+                # `old` was copied without its line's leading spaces. A plain replace would
+                # indent only the first new line, so match whole lines and indent them all.
+                changed = tolerant_replace(text, old, new)
+                if changed is not None:
+                    return self._change(path, text, changed)
             return self._change(path, text, text.replace(old, new, 1))
         changed = tolerant_replace(text, old, new)     # right lines, wrong spaces in front?
         if changed is None:
@@ -330,6 +345,19 @@ def start_message(task, project, tests):
     return f"Task: {task}\n\nFiles in the project:\n{files}\n\nTest results now:\n{tests.output}"
 
 
+def ask(backend, messages, keep=12):
+    """The model's next action. It sees the task and the last `keep` messages (a short
+    prompt); if they still do not fit in the engine, the oldest steps are left out."""
+    from krama_cli.backends import PromptTooLong
+    while True:
+        try:
+            return backend.chat(messages[:2] + (messages[2:][-keep:] if keep else []), schema=STEP_SCHEMA)
+        except PromptTooLong:
+            if keep <= 0:
+                raise
+            keep -= 2            # one step is two messages: the action and its result
+
+
 def run_agent(task, project, backend, python, approve, say=print, max_steps=15):
     """Work on `task` in `project` until the tests pass, Krama stops, or steps run out."""
     tools = Tools(project, python, approve, say)
@@ -353,7 +381,7 @@ def run_agent(task, project, backend, python, approve, say=print, max_steps=15):
         return tool == "read_file" and step - read_at.get(action.get("path"), -99) <= RECENT_READ
 
     for step in range(1, max_steps + 1):
-        reply = backend.chat(messages[:2] + messages[2:][-12:], schema=STEP_SCHEMA)   # keep the prompt short
+        reply = ask(backend, messages)
         try:
             action = json.loads(reply)
             action["tool"]

@@ -1,0 +1,52 @@
+bug-add                SOLVED agent:solved   steps  2 edits 1  30s
+bug-sum-to             SOLVED agent:solved   steps  2 edits 1  21s
+bug-adult              SOLVED agent:solved   steps  2 edits 1  17s
+bug-import             SOLVED agent:solved   steps  1 edits 1  12s
+bug-average-empty      SOLVED agent:solved   steps  2 edits 1  21s
+bug-reverse            SOLVED agent:solved   steps  2 edits 1  15s
+bug-key-typo           SOLVED agent:solved   steps  2 edits 1  21s
+bug-vowels             SOLVED agent:solved   steps  2 edits 1  17s
+bug-api-path           SOLVED agent:solved   steps  2 edits 1  23s
+bug-api-201            no     agent:stopped  steps 15 edits 1  296s
+bug-mutates-input      SOLVED agent:solved   steps  2 edits 1  16s
+bug-two-files          SOLVED agent:solved   steps  7 edits 1  52s
+feat-multiply          SOLVED agent:solved   steps  2 edits 1  21s
+feat-is-even           SOLVED agent:solved   steps  2 edits 1  24s
+feat-default           SOLVED agent:solved   steps  1 edits 1  12s
+Traceback (most recent call last):
+  File "Z:\PROJECTS\PROJECTS\krama\cli\krama_cli\backends.py", line 191, in chat
+    with urllib.request.urlopen(request, timeout=TIME_LIMIT) as response:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 215, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 521, in open
+    response = meth(req, response)
+               ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 630, in http_response
+    response = self.parent.error(
+               ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 559, in error
+    return self._call_chain(*args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 492, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "C:\Users\prana\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\Lib\urllib\request.py", line 639, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 400: Bad Request
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "Z:\PROJECTS\PROJECTS\krama\eval\agent_bench.py", line 98, in <module>
+    main()
+  File "Z:\PROJECTS\PROJECTS\krama\eval\agent_bench.py", line 77, in main
+    result = run_agent(task["request"], folder, backend, sys.executable,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "Z:\PROJECTS\PROJECTS\krama\cli\krama_cli\agent.py", line 371, in run_agent
+    reply = backend.chat(messages[:2] + messages[2:][-12:], schema=STEP_SCHEMA)   # keep the prompt short
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "Z:\PROJECTS\PROJECTS\krama\cli\krama_cli\backends.py", line 195, in chat
+    raise BackendError(f"The built-in engine answered with an error ({error.code}): {detail}") from error
+krama_cli.backends.BackendError: The built-in engine answered with an error (400): {"error":{"code":400,"message":"request (8209 tokens) exceeds the available context size (8192 tokens), try increasing it","type":"exceed_context_size_error","n_prompt_tokens":8209,"n_ctx":8192}}

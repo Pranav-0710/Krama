@@ -296,6 +296,27 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
     - The trained 7B's first 27 projects matched the old run exactly and took 47 minutes instead of 62.
     - Every miss still uses all 15 steps. The loops are now refused, but the model does not find the real cause. The rules save wasted steps; they don't make a weak model solve more.
   - Results: `agent-qwen-7b-v4.json`, `agent-krama-7b-r5-v4-partial.log` (main 20 and the first 7 held-out), `agent-krama-7b-r5-v4-heldout.json`, `agent-krama-7b-r5-v4-heldout2.json`.
+- Fixes from reading the plain 7B's misses, 2026-12-06 to 2026-12-07:
+  - Saved every message of the plain 7B's 7 misses and read them. Two misses were krama's fault, not the model's.
+  - Four fixes in krama:
+    - Indentation: when the model copied `old` without its leading spaces, a plain replace indented only the first new line. That broke correct fixes in bug-average-empty and held-tax. Such edits now go through the line-matching replace, so every new line gets the indentation.
+    - Quieter test output: pytest now runs with warnings off. A library deprecation warning in the output made the model edit the tests in bug-api-201.
+    - The "this version already failed" note now quotes the error lines (pytest's `E ` lines), not the last 6 lines, which were the warning.
+    - Prompt too long: one 8,209-token prompt went over the 8,192-token engine and crashed the whole run. krama now leaves out the oldest steps and asks again. `krama fix` had the same crash.
+  - 40 projects again, plain 7B, one run:
+
+    | Set | Before (v4) | After (v6) |
+    |---|---|---|
+    | Main 20 | 16 | 17 |
+    | Held-out 10 | 8 | 8 |
+    | Fresh 10 | 9 | 10 |
+    | Total | 33 | 35 |
+
+    - 35 is the best score yet (the earlier best was 34). But run-to-run noise is 1 or 2 projects, so the gain is not proven.
+    - bug-average-empty is now solved, as the indentation fix should do. fresh-countdown is solved too; it was likely noise before.
+    - Still missed: bug-api-201 and feat-api-item (FastAPI: `status_code=201` and a 404 `HTTPException`), bug-two-files (the model believes the wrong formula is right), held-tax (the model never changes tax.py) and held-api-delete.
+    - Average 115 s per project, slower than 87 s. The 5 misses each use all 15 steps (up to 718 s).
+  - Results: `agent-qwen-7b-v6-main.json`, `-heldout.json`, `-heldout2.json`. Two earlier runs with some of these fixes were cut short: `agent-qwen-7b-v5-*.log`.
 
 ## Not yet verified
 
