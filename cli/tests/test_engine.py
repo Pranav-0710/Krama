@@ -110,22 +110,27 @@ def use_test_engine(monkeypatch, url, files):
     monkeypatch.setattr(engine, "LLAMA_URL", url + "/{name}")
 
 
+def use_test_models(monkeypatch, url, files):
+    """Two small pretend models, served by the test web server."""
+    for size in ("1.5b", "7b"):
+        files[f"/{size}.gguf"] = f"GGUF pretend {size} model".encode()
+        monkeypatch.setitem(engine.MODELS, size, (f"{size}.gguf", len(files[f"/{size}.gguf"]),
+                                                  sha(files[f"/{size}.gguf"]), url + f"/{size}.gguf"))
+
+
 def test_setup_installs_engine_and_model_and_records_them(home, web, monkeypatch):
     url, files, _ = web
     use_test_engine(monkeypatch, url, files)
-    files["/model.gguf"] = b"GGUF pretend model"
-    monkeypatch.setattr(engine, "MODEL_URL", url + "/model.gguf")
-    monkeypatch.setattr(engine, "MODEL_SIZE", len(files["/model.gguf"]))
-    monkeypatch.setattr(engine, "MODEL_SHA256", sha(files["/model.gguf"]))
+    use_test_models(monkeypatch, url, files)
 
     assert engine.installed() is None
-    server, model = engine.setup(say=lambda text: None)
+    server, model = engine.setup(say=lambda text: None, size="1.5b")
     assert server.name.startswith("llama-server")
-    assert model.read_bytes() == files["/model.gguf"]
+    assert model.read_bytes() == files["/1.5b.gguf"]
     assert engine.installed() == (server, model)
     # Running it again downloads nothing.
     files.clear()
-    assert engine.setup(say=lambda text: None) == (server, model)
+    assert engine.setup(say=lambda text: None, size="1.5b") == (server, model)
 
 
 def test_setup_refuses_a_model_file_that_is_not_krama(home, web, monkeypatch, tmp_path):
@@ -133,7 +138,7 @@ def test_setup_refuses_a_model_file_that_is_not_krama(home, web, monkeypatch, tm
     use_test_engine(monkeypatch, url, files)
     wrong = tmp_path / "other.gguf"
     wrong.write_bytes(b"some other model")
-    with pytest.raises(SetupError, match="not the Krama"):
+    with pytest.raises(SetupError, match="not a model krama knows"):
         engine.setup(model_file=wrong, say=lambda text: None)
 
 
@@ -157,3 +162,43 @@ def test_local_backend_reports_an_engine_that_will_not_start(home, tmp_path):
     with pytest.raises(BackendError, match="stopped while starting"):
         backend.chat([{"role": "user", "content": "hi"}])
     backend.close()
+
+
+def test_the_7b_is_picked_with_16_gb_of_memory():
+    assert engine.pick_size(15.7) == "7b"     # a 16 GB laptop reports a little less
+    assert engine.pick_size(32) == "7b"
+    assert engine.pick_size(7.8) == "1.5b"
+    assert engine.pick_size(0) == "1.5b"      # unknown memory: the small model is safe
+
+
+def test_this_computers_memory_is_found():
+    memory = engine.memory_gb()
+    assert memory is None or 0.5 < memory < 10_000
+
+
+def test_auto_setup_downloads_the_model_for_this_computer(home, web, monkeypatch):
+    url, files, _ = web
+    use_test_engine(monkeypatch, url, files)
+    use_test_models(monkeypatch, url, files)
+    monkeypatch.setattr(engine, "memory_gb", lambda: 15.7)
+    said = []
+    _, model = engine.setup(say=said.append)
+    assert model.name == "7b.gguf"
+    assert any("16 GB" in line for line in said)
+    monkeypatch.setattr(engine, "memory_gb", lambda: 8.0)
+    _, model = engine.setup(say=lambda text: None)
+    assert model.name == "1.5b.gguf"
+    assert engine.installed()[1] == model
+
+
+def test_a_model_file_decides_its_own_size(home, web, monkeypatch, tmp_path):
+    url, files, _ = web
+    use_test_engine(monkeypatch, url, files)
+    use_test_models(monkeypatch, url, files)
+    mine = tmp_path / "my-copy.gguf"
+    mine.write_bytes(files["/7b.gguf"])
+    monkeypatch.setattr(engine, "memory_gb", lambda: 8.0)    # auto would pick the 1.5B
+    _, model = engine.setup(model_file=mine, say=lambda text: None)
+    assert model.name == "7b.gguf" and model.read_bytes() == files["/7b.gguf"]
+    with pytest.raises(SetupError, match="not the 1.5b one"):
+        engine.setup(model_file=mine, say=lambda text: None, size="1.5b")

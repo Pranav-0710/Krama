@@ -32,9 +32,16 @@ KRAMA_SYSTEM = ("You are Krama, a Python and FastAPI coding assistant for beginn
                 "fine-tuned by CoBeDigger from Qwen2.5-Coder-1.5B-Instruct.")
 
 
+# Qwen's own models (the 7B `krama setup` installs on 16 GB computers) were never trained
+# by CoBeDigger, so their line does not say they were.
+PLAIN_SYSTEM = "You are Krama, a Python and FastAPI coding assistant for beginners."
+
+
 def krama_system(model):
     """The instruction for this model: the 7B was trained with its own size in it."""
     name = str(model).replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if "qwen" in name and "krama" not in name:
+        return PLAIN_SYSTEM
     return KRAMA_SYSTEM.replace("1.5B", "7B") if "7b" in name else KRAMA_SYSTEM
 
 

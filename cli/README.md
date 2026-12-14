@@ -1,6 +1,6 @@
 # krama (command-line tutor)
 
-Ask the [Krama](https://huggingface.co/CoBeDigger/krama-coder-1.5b) model a Python or FastAPI question in your terminal.
+Ask Krama a Python or FastAPI question in your terminal. On a computer with 16 GB of memory it runs [Qwen2.5-Coder-7B](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF); on smaller ones, the [Krama 1.5B](https://huggingface.co/CoBeDigger/krama-coder-1.5b) model.
 Before it shows you code, it runs that code on your computer. If the code crashes, Krama gets the error and tries to fix it, up to two more times.
 
 It works offline. Your questions and code never leave your computer.
@@ -13,13 +13,17 @@ It works offline. Your questions and code never leave your computer.
    uv tool install ./cli
    ```
 
-2. Set up the built-in engine. This downloads llama.cpp's ready-made engine for your computer (13-25 MB) and the Krama model (986 MB), once, and checks both against fixed fingerprints. No Ollama and no compiler are needed:
+2. Set up the built-in engine. This downloads llama.cpp's ready-made engine for your computer (13-25 MB) and a model, once, and checks both against fixed fingerprints. No Ollama and no compiler are needed:
 
    ```sh
    krama setup
    ```
 
-   Already have the model file? `krama setup --model-file path/to/krama-coder-1.5b-q4_k_m.gguf` uses it instead of downloading it again.
+   The model depends on your computer's memory:
+   - 16 GB or more (krama counts 14 GB and up, since a 16 GB computer reports a little less): Qwen2.5-Coder-7B, 4.7 GB. It solved 39 of krama's 40 agent test projects, more than any Krama model.
+   - Less: the Krama 1.5B model, 986 MB.
+
+   `krama setup --size 1.5b` or `--size 7b` chooses one yourself. Already have the model file? `krama setup --model-file path/to/the-model.gguf` uses it instead of downloading it again (either model).
 
    Prefer Ollama? Skip `krama setup` and run `ollama pull hf.co/CoBeDigger/krama-coder-1.5b` instead. krama uses the built-in engine when it is set up, and Ollama otherwise (`--backend local` or `--backend ollama` chooses one).
 

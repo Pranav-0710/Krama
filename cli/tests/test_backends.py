@@ -92,3 +92,7 @@ def test_the_system_line_names_the_model_size():
     assert backends.krama_system(r"C:\7b-folder\krama-coder-1.5b.gguf") == backends.KRAMA_SYSTEM   # the file name counts
     assert OllamaBackend().system == backends.KRAMA_SYSTEM
     assert OllamaBackend(model="krama-7b").system == seven
+    # Qwen's own models were not trained by CoBeDigger, so their line does not say so.
+    assert backends.krama_system("models/qwen2.5-coder-7b-instruct-q4_k_m.gguf") == backends.PLAIN_SYSTEM
+    assert OllamaBackend(model="qwen2.5-coder:7b").system == backends.PLAIN_SYSTEM
+    assert "CoBeDigger" not in backends.PLAIN_SYSTEM

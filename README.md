@@ -336,6 +336,15 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
     - Faster: about 40 s per project on the 40 (115 s before), because fewer misses use up all 15 steps.
     - The last miss on the 40 is bug-two-files: the model believes the wrong formula is right.
   - Results: `agent-qwen-7b-v7-main.json`, `-heldout.json`, `-heldout2.json`, `-exam.json`. The first exam run was paused and stopped after 6 projects (all solved): `agent-qwen-7b-v7-exam-partial.log`.
+- The 7B becomes the default on 16 GB computers, 2026-12-14:
+  - `krama setup` now picks the model by the computer's memory: 14 GB or more (a 16 GB laptop reports about 15.6) gets Qwen2.5-Coder-7B-Instruct Q4_K_M from Qwen's own Hugging Face page (4.7 GB, Apache 2.0, not trained further); less gets the Krama 1.5B (986 MB). `--size 1.5b` or `--size 7b` overrides it, and `--model-file` takes either file, checked against its fingerprint.
+  - The 7B file's fingerprint (sha256 509287f7…) is the one Hugging Face lists, and it matches the file every 7B result above was measured with.
+  - The untrained 7B no longer gets the line "fine-tuned by CoBeDigger", since that is not true for it. It gets "You are Krama, a Python and FastAPI coding assistant for beginners." The 7B's scores above were measured with the old line.
+  - Ollama is unchanged: without `krama setup`, krama still asks Ollama for the 1.5B.
+  - Tests: 126 pass (new: the pick by memory, an auto setup on 16 GB and on 8 GB, a model file deciding its own size, the plain line). Writing the tests found a bug: `setup()` used the name `size` for the engine download too, which overwrote the model size.
+  - Tried on this laptop (15.6 GB): `krama setup --model-file` with the 7B took 15 seconds (fingerprint check and copy); a plain `krama setup` then said "Qwen2.5-Coder-7B, because this computer has 16 GB of memory" and "already set up".
+    - A question with the self-check ("second largest number in a list") took 2 min 10 s. The code was right. 3 of Krama's 5 own tests failed because the tests were wrong (one expected -3 as the second largest of -2, -3, -1, -4, -5; two expected None where the code raises an error), and krama kept the right answer. Asked who it is, it said it is Krama, with no claim about who trained it.
+  - Not yet verified: a real download of the 7B on a fresh computer.
 
 ## Not yet verified
 

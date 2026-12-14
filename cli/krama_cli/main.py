@@ -161,12 +161,15 @@ def show(answer, result, report=None):
 def setup_command(arguments):
     from krama_cli import engine
     parser = argparse.ArgumentParser(prog="krama setup",
-                                     description="Download the built-in engine and the Krama model, so krama runs without Ollama.")
-    parser.add_argument("--model-file", help="use a Krama .gguf file you already have instead of downloading it")
+                                     description="Download the built-in engine and a model, so krama runs without Ollama.")
+    parser.add_argument("--size", default="auto", choices=["auto", *engine.MODELS],
+                        help="the model: 7b (Qwen2.5-Coder-7B, 4.7 GB, best results, needs 16 GB of memory), "
+                             "1.5b (Krama 1.5B, 1 GB, for smaller computers) or auto = by this computer's memory (default)")
+    parser.add_argument("--model-file", help="use a model .gguf file you already have instead of downloading it")
     args = parser.parse_args(arguments)
     print(f"Setting up krama in {engine.krama_home()}")
     try:
-        engine.setup(args.model_file)
+        engine.setup(args.model_file, size=args.size)
     except engine.SetupError as error:
         print(f"  {error}", file=sys.stderr)
         sys.exit(1)
