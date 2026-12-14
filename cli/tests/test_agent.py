@@ -290,3 +290,22 @@ def test_the_file_list_skips_krama_and_cache_folders(project):
     (project / "__pycache__").mkdir()
     (project / "__pycache__" / "y.py").write_text("")
     assert list_files(project) == ["calc.py", "test_calc.py"]
+
+
+def test_fastapi_projects_get_the_status_code_reminder(tmp_path):
+    from krama_cli.agent import FASTAPI_NOTE, start_message
+
+    class Tests:
+        output = "1 failed"
+    (tmp_path / "app.py").write_text("from fastapi import FastAPI\napp = FastAPI()\n", encoding="utf-8")
+    assert FASTAPI_NOTE in start_message("Fix it", tmp_path, Tests())
+
+
+def test_other_projects_do_not_get_the_fastapi_reminder(project):
+    from krama_cli.agent import FASTAPI_NOTE, start_message
+
+    class Tests:
+        output = "1 failed"
+    (project / "test_api.py").write_text("from fastapi.testclient import TestClient\n", encoding="utf-8")
+    (project / "notes.py").write_text("# we might use fastapi later\n", encoding="utf-8")
+    assert FASTAPI_NOTE not in start_message("Fix it", project, Tests())

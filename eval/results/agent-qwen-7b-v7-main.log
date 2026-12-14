@@ -1,0 +1,21 @@
+bug-add                SOLVED agent:solved   steps  2 edits 1  71s
+bug-sum-to             SOLVED agent:solved   steps  2 edits 1  32s
+bug-adult              SOLVED agent:solved   steps  2 edits 1  24s
+bug-import             SOLVED agent:solved   steps  1 edits 1  19s
+bug-average-empty      SOLVED agent:solved   steps  2 edits 1  29s
+bug-reverse            SOLVED agent:solved   steps  2 edits 1  21s
+bug-key-typo           SOLVED agent:solved   steps  2 edits 1  31s
+bug-vowels             SOLVED agent:solved   steps  2 edits 1  25s
+bug-api-path           SOLVED agent:solved   steps  2 edits 1  36s
+bug-api-201            SOLVED agent:solved   steps  3 edits 1  62s
+bug-mutates-input      SOLVED agent:solved   steps  2 edits 1  22s
+bug-two-files          no     agent:stopped  steps 15 edits 0  245s
+feat-multiply          SOLVED agent:solved   steps  2 edits 1  22s
+feat-is-even           SOLVED agent:solved   steps  2 edits 1  22s
+feat-default           SOLVED agent:solved   steps  1 edits 1  12s
+feat-api-item          SOLVED agent:solved   steps  4 edits 3  73s
+feat-peek              SOLVED agent:solved   steps  2 edits 1  20s
+feat-withdraw-check    SOLVED agent:solved   steps  2 edits 1  24s
+feat-toggle            SOLVED agent:solved   steps  2 edits 1  30s
+feat-word-count        SOLVED agent:solved   steps  2 edits 1  24s
+qwen-7b-v7-main: solved 19/20; average 42s per project

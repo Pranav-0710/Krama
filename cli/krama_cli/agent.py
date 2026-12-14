@@ -338,11 +338,30 @@ def short(action):
     return tool or "?"
 
 
+# Status codes were the 7B's most common FastAPI mistake: it wrote Flask's `return data, 201`,
+# which FastAPI sends as a list with status 200. So FastAPI projects get this reminder.
+FASTAPI_NOTE = """FastAPI reminder:
+- Returning a number (`return 204`) or a pair (`return data, 201`) does not set the status code in FastAPI. Set a route's success code in its decorator: @app.post("/books", status_code=201)
+- For an error answer, raise HTTPException(status_code=404, detail="Not found"); import HTTPException from fastapi."""
+
+
+def uses_fastapi(project):
+    for name in list_files(project):
+        if name.endswith(".py") and not Path(name).name.startswith("test_"):
+            try:
+                if re.search(r"^\s*(from|import) fastapi\b", (Path(project) / name).read_text(encoding="utf-8"), re.M):
+                    return True
+            except (OSError, UnicodeDecodeError):
+                pass
+    return False
+
+
 def start_message(task, project, tests):
     """The first thing Krama is shown: the task, the files and the test results.
     The training data (data/agent_data.py) builds it here too, so the two match."""
     files = "\n".join(f"- {name}" for name in list_files(project))
-    return f"Task: {task}\n\nFiles in the project:\n{files}\n\nTest results now:\n{tests.output}"
+    note = f"\n\n{FASTAPI_NOTE}" if uses_fastapi(project) else ""
+    return f"Task: {task}\n\nFiles in the project:\n{files}{note}\n\nTest results now:\n{tests.output}"
 
 
 def ask(backend, messages, keep=12):

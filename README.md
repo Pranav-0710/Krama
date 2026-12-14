@@ -317,6 +317,25 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
     - Still missed: bug-api-201 and feat-api-item (FastAPI: `status_code=201` and a 404 `HTTPException`), bug-two-files (the model believes the wrong formula is right), held-tax (the model never changes tax.py) and held-api-delete.
     - Average 115 s per project, slower than 87 s. The 5 misses each use all 15 steps (up to 718 s).
   - Results: `agent-qwen-7b-v6-main.json`, `-heldout.json`, `-heldout2.json`. Two earlier runs with some of these fixes were cut short: `agent-qwen-7b-v5-*.log`.
+- A FastAPI status-code reminder, 2026-12-12 to 2026-12-14:
+  - The 3 FastAPI misses (bug-api-201, feat-api-item, held-api-delete) had failed in every plain-7B run. Their transcripts show one cause: the model set status codes the Flask way, `return data, 201` or `return 204`. FastAPI ignores that and answers 200.
+  - When a project's code (not its tests) imports fastapi, krama now adds a short reminder to the first message: set a route's success code in its decorator (`status_code=201`), and raise `HTTPException(status_code=404)` for an error. Other projects get no reminder.
+  - This was tuned on the 40 projects: the first wording named only `return data, 201`, and held-api-delete still wrote `return 204`, so the wording now names both. The exam was not looked at until the end.
+  - Plain 7B, one run:
+
+    | Set | Before (v6) | After (v7) |
+    |---|---|---|
+    | Main 20 | 17 | 19 |
+    | Held-out 10 | 8 | 10 |
+    | Fresh 10 | 10 | 10 |
+    | 40 projects | 35 | 39 |
+    | Exam 20 (judging only) | 17 (2026-12-04, before all of today's fixes) | 19 |
+
+    - The jump on the 40 (35 to 39) is bigger than the run-to-run noise of 1 or 2. Those 40 were used for tuning, though, so the exam is the fairer number.
+    - The exam went from 17 to 19. exam-add-api-post, a FastAPI project, is now solved. exam-add-api-delete is the only exam miss; it was not studied, so the exam stays a clean judge.
+    - Faster: about 40 s per project on the 40 (115 s before), because fewer misses use up all 15 steps.
+    - The last miss on the 40 is bug-two-files: the model believes the wrong formula is right.
+  - Results: `agent-qwen-7b-v7-main.json`, `-heldout.json`, `-heldout2.json`, `-exam.json`. The first exam run was paused and stopped after 6 projects (all solved): `agent-qwen-7b-v7-exam-partial.log`.
 
 ## Not yet verified
 
