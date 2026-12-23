@@ -273,7 +273,8 @@ class Recorder:
         return reply
 
     def fill(self, before, after, many=False):
-        reply = self.backend.fill(before, after, many)
+        # An older krama (CODE in kaggle/bench.py) has no `many`.
+        reply = self.backend.fill(before, after, many) if many else self.backend.fill(before, after)
         self.calls.append({"before": before, "after": after, "reply": reply})
         return reply
 

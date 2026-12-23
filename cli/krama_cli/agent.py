@@ -89,6 +89,7 @@ MOST_FOUND = 25          # find shows at most this many lines
 RECENT_READ = 4          # a file read this many steps ago is still in the prompt (it keeps the last 12 messages)
 WASTED_LIMIT = 3         # refused steps in a row before krama tells the model plainly to change a file
 LARGE_TIME_LIMIT = 20 * 60   # seconds for a large project. The slowest fix so far took 6 minutes, and one miss 2 hours
+ADD_TIME_LIMIT = 10 * 60     # seconds more, to look for missing lines when nothing else worked
 
 
 @dataclass
@@ -282,9 +283,10 @@ class Tools:
         self.originals = {}  # a changed path -> its bytes at the start (None: krama created it)
         self.failed = {}     # a path -> {a version of the file the tests failed with: how they failed}
 
-    def test_all(self, changes=None):
-        """Run all the tests, with `changes` made on a copy only. Tests that no longer run do not count as passing."""
-        tests = run_project_tests(self.project, self.python, changes)
+    def test_all(self, changes=None, project=None):
+        """Run all the tests (of `project`, a copy, if given), with `changes` made on a copy only.
+        Tests that no longer run do not count as passing."""
+        tests = run_project_tests(project or self.project, self.python, changes)
         if hides_tests(tests, self.at_start):
             now = f"{tests.passes} tests pass and {tests.skips} are skipped"
             tests = TestRun(False, f"{tests.output}\nE   No test fails, but some no longer run: {now}. Before, "
@@ -366,6 +368,35 @@ class Tools:
             else:
                 full.write_bytes(content)
         self.edits.clear()
+
+    def write_originals(self, folder):
+        """Make `folder`, a copy of the project, as the project was before any change."""
+        for path, content in self.originals.items():
+            if content is None:
+                (folder / path).unlink(missing_ok=True)
+            else:
+                (folder / path).write_bytes(content)
+
+    def use(self, changes, from_start):
+        """Make changes {path: new text} that were tried on a copy, in place of all the earlier
+        ones if `from_start`. If they do not help more (or the user says no), all stays as it is."""
+        files = {path: inside(self.project, path) for path in {**self.originals, **changes}}
+        now = {full: full.read_bytes() if full.exists() else None for full in files.values()}
+        edits, tests = list(self.edits), self.last_tests
+        if from_start and self.edits:
+            self.put_back()
+            self.last_tests = self.at_start
+        for path, text in changes.items():
+            self.replace_file(path, text)
+        if is_better(self.last_tests, tests):
+            return True
+        for full, content in now.items():
+            if content is None:
+                full.unlink(missing_ok=True)
+            else:
+                full.write_bytes(content)
+        self.edits[:], self.last_tests = edits, tests
+        return False
 
     def replace_in_file(self, action):
         path = action.get("path", "")
@@ -548,6 +579,13 @@ def run_agent(task, project, backend, python, approve, say=print, max_steps=15, 
         if tools.edits and tools.last_tests.passed:
             return AgentResult("solved", "All tests pass.", asked, tools.edits, log)
     result = choose_steps(task, tools, backend, log, asked + 1, max_steps, deadline)
+    if repair and tools.large and at_start.failures and not tools.last_tests.passed:
+        # Its own steps and time: when it shared those of the search above, bugs that the
+        # search used to fix were missed.
+        from krama_cli.repair import add_lines
+        result.steps += add_lines(tools, backend, log, result.steps + 1, time.monotonic() + ADD_TIME_LIMIT)
+        if tools.last_tests.passed:
+            return AgentResult("solved", "All tests pass.", result.steps, tools.edits, log)
     if (result.status != "solved" and tools.edits and at_start.failures
             and not is_better(tools.last_tests, at_start)):
         tools.put_back()

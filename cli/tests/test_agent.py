@@ -494,9 +494,44 @@ def test_repair_adds_lines_that_are_missing(large):
     model = GapModel({}, added={"    result = 0": "for price in prices:\n        result += price\n    return result\n"})
     result = run_agent("fix it", large, model, PYTHON, lambda path, diff: shown.append(diff) or True,
                        say=lambda text: None)
-    assert result.status == "solved" and result.edits == ["shop.py"] and model.seen == [] and len(shown) == 1
+    assert result.status == "solved" and result.edits == ["shop.py"] and len(shown) == 1
     assert whole in text_of(large)              # and the `return` the model wrote again is not there twice
-    assert "adding" not in result.log[0] and result.log[-1].startswith("   all pass: after line 362, added: 'for price")
+    assert model.seen and result.log[-1].startswith("   all pass: after line 362, added: 'for price")
+    assert "add lines" in result.log[-2] or "add lines" in result.log[-3]      # only when all else had failed
+
+
+def test_adding_lines_starts_from_the_files_as_they_were(large):
+    """The search before it made a change that helps one test but is wrong."""
+    whole = lose_lines(large)
+    (large / "test_none.py").write_text("from shop import total\n\ndef test_one():\n    assert total([9]) == 9\n", encoding="utf-8")
+    model = GapModel({"    result = 0": "return 3"},
+                     added={"    result = 0": "for price in prices:\n        result += price"})
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "solved" and result.edits == ["shop.py"]
+    assert whole in text_of(large) and "return 3" not in text_of(large)
+    assert any("return 3" in line and " fail: " in line for line in result.log)     # it was there for a while
+
+
+def test_adding_lines_needs_a_yes_and_else_keeps_what_there_was(large):
+    lose_lines(large)
+    (large / "test_none.py").write_text("from shop import total\n\ndef test_one():\n    assert total([9]) == 9\n", encoding="utf-8")
+    model = GapModel({"    result = 0": "return 3"},
+                     added={"    result = 0": "for price in prices:\n        result += price"})
+    result = run_agent("fix it", large, model, PYTHON, lambda path, diff: "for price" not in diff, say=lambda text: None)
+    assert result.status != "solved" and result.edits == ["shop.py"]
+    assert "    result = 0\n    return 3\n" in text_of(large)
+
+
+def test_lines_are_added_in_two_places(large):
+    lost = ("def total(prices, tax=0):\n    result = 0\n    if tax:\n        result = 0\n        return result\n    return result\n")
+    text = text_of(large).replace("def total(prices):\n    return sum(prices) - 1\n", lost)
+    (large / "shop.py").write_text(text, encoding="utf-8")
+    (large / "test_tax.py").write_text("from shop import total\n\ndef test_tax():\n    assert total([1, 2], tax=1) == 4\n",
+                                       encoding="utf-8")
+    model = GapModel({}, added={"        result = 0": "result += sum(prices) + tax"})
+    model.added["    result = 0"] = "result += sum(prices)"
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "solved" and "result = 0\n        result += sum(prices) + tax\n" in text_of(large)
 
 
 def test_adding_goes_first_when_a_name_was_never_set(large):
@@ -504,7 +539,7 @@ def test_adding_goes_first_when_a_name_was_never_set(large):
     (large / "shop.py").write_text(text, encoding="utf-8")
     model = GapModel({}, added={"def total(prices):": "result = sum(prices)"})
     result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
-    assert result.status == "solved" and result.steps == 1 and len(model.gaps) == 1        # the one that asks if it can
+    assert result.status == "solved" and result.steps == 0 and len(model.gaps) == 1        # the one that asks if it can
     assert "def total(prices):\n    result = sum(prices)\n    return result\n" in text_of(large)
 
 
@@ -586,6 +621,7 @@ def test_a_question_without_lines_that_ran_is_not_asked():
 def test_a_large_project_has_a_time_limit(large, monkeypatch):
     from krama_cli import agent
     monkeypatch.setattr(agent, "LARGE_TIME_LIMIT", -1)
+    monkeypatch.setattr(agent, "ADD_TIME_LIMIT", -1)
     before, model = text_of(large), GapModel({"def total(prices):": "return sum(prices)"})
     result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
     assert result.status == "stopped" and "minutes" in result.summary and result.steps == 0

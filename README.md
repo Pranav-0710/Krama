@@ -378,11 +378,28 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
     - All 5 are right: 2 are the published code again, 1 is the same sum written differently, and the 2 in humanize gave the published answer in 218,400 tries.
     - Most bugs went 3 to 5 times faster, and no miss ran into the 20-minute limit any more: all 7 used up their 15 steps. So a faster computer helps with two mistakes, but lost lines need a new method.
     - Compare cloud scores only with cloud scores. The laptop's 2 of 12 is what a user gets.
-  - Built because of these results, **not scored yet**:
+  - Built because of these results (scores below):
     - `krama fix` also adds missing lines: it opens a gap between two lines that the failing test ran, and the model writes up to four lines there. The tests decide, as before.
     - After a fix that helped only some tests, it looks in the same function first.
     - A change that makes tests skip no longer counts as a pass, in small projects too.
     - krama was improved with these 12 bugs, so the fair score comes from 12 others, picked by chance in the same way (`--long-bugs-2`, `eval/real_bugs_long2.json`).
+  - Scores of that version on Kaggle, the same evening: **no better overall**.
+
+    | Bugs | Tests pass | Really right |
+    |---|---|---|
+    | the 12 it was improved with, before | 5 of 12 | 5 |
+    | the same 12, now | 5 of 12 | 4 |
+    | 12 new ones (the fair score) | **3 of 12** | **2** |
+
+    - On the old 12, lost lines went from 1 to 3 of 6, and two mistakes from 4 to 2 of 6.
+    - Why two mistakes got worse: in itsdangerous an added piece of code helped a few tests, was kept, and led the search the wrong way. In cachetools the extra steps for adding lines used up the steps that found the fix before.
+    - Two fixes pass every test and are still wrong. In python-dotenv, a script started from another folder no longer finds the `.env` file beside it. In itsdangerous, `derive_key` fails with a text key.
+    - The version before was not run on the 12 new bugs, so it is not known if they are harder.
+  - Changed because of these scores (2026-12-24), **not scored yet**:
+    - The search as it was before gets all its 15 steps back. Adding lines is now a last stage with its own 8 steps and 10 minutes, so a large project can take 30 minutes in all.
+    - That stage works on a copy, first of the files as they were at the start. It replaces what the search left only if more tests pass.
+    - One exception: when the test fails because a name was never set, adding lines to the likeliest code goes first.
+    - `kaggle/bench.py` can run an older krama on the same bugs (`CODE`), to see if the 12 new bugs are harder.
 
 ## Not yet verified
 

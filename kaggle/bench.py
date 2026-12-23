@@ -6,6 +6,8 @@ In a NEW private notebook with Accelerator = GPU T4 x2 and Internet = On, run ON
     exec(open("/tmp/krama/kaggle/bench.py").read())
 Use Save Version > Save & Run All: Kaggle then runs it alone, and your computer can be off.
 BUGS is "--long-bugs", "--long-bugs-2" (12 others), "--new-bugs" or "" (the first six bugs).
+CODE = "a03b16d" (a commit) runs krama as it was then, on the same bugs: what did a change bring?
+CODE = "" is krama as it is now. For several runs in one notebook, repeat the last two lines.
 
 Nothing comes from your computer: the code comes from GitHub, the engine from llama.cpp's
 releases, the model from Hugging Face and the six projects from PyPI. Every download is
@@ -27,6 +29,7 @@ from pathlib import Path
 
 LABEL = globals().get("LABEL", "cloud-long-v1")
 BUGS = globals().get("BUGS", "--long-bugs")
+CODE = globals().get("CODE", "")
 
 REPO = Path("/tmp/krama")
 WORK = Path("/kaggle/working")
@@ -68,7 +71,8 @@ def get_engine():
 
 def get_model():
     name, size, sha256, url = MODELS["7b"]
-    download(url, Path("/tmp/models") / name, size, sha256)
+    if not (Path("/tmp/models") / name).exists():      # an earlier run in this notebook has checked it
+        download(url, Path("/tmp/models") / name, size, sha256)
     return Path("/tmp/models") / name
 
 
@@ -82,13 +86,23 @@ def get_projects():
             archive.extractall(PROJECTS / name, filter="data")
 
 
-def settings(gpu, server, model):
+def get_krama():
+    """The folder with the krama to test: this one, or an older one unpacked next to it."""
+    if not CODE:
+        return REPO / "cli"
+    old = Path(f"/tmp/krama-{CODE}")
+    old.mkdir(exist_ok=True)
+    subprocess.run(f"git archive {CODE} cli | tar -x -C {old}", shell=True, cwd=REPO, check=True)
+    return old / "cli"
+
+
+def settings(gpu, server, model, krama):
     """The environment of one half: its own GPU, and its own krama folder (engine log, record)."""
     home = Path(f"/tmp/home{gpu}")
     (home / "krama").mkdir(parents=True, exist_ok=True)
     (home / "krama" / "installed.json").write_text(json.dumps({"server": str(server), "model": str(model)}))
     return {**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu), "XDG_DATA_HOME": str(home), "PYTHONUNBUFFERED": "1",
-            "PYTHONPATH": str(REPO / "cli"),
+            "PYTHONPATH": str(krama),
             "LD_LIBRARY_PATH": f"{server.parent}:{os.environ.get('LD_LIBRARY_PATH', '')}"}
 
 
@@ -106,7 +120,8 @@ def main():
     if "PROBLEM" in checked:
         raise SystemExit("A project does not behave as it should here, so nothing was run.")
 
-    server, model = get_engine(), get_model()
+    server, model, krama = get_engine(), get_model(), get_krama()
+    print(f"krama: {CODE or 'as it is now'} ({krama})", flush=True)
     gpus = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.strip().splitlines()
     if not gpus:
         raise SystemExit("No GPU: choose Accelerator = GPU T4 x2.")
@@ -114,7 +129,7 @@ def main():
     names = list(SOURCES)
     halves = [names[gpu::len(gpus)] for gpu in range(len(gpus))]
     running = [subprocess.Popen(bench(f"{LABEL}-gpu{gpu}", str(model), *([BUGS] if BUGS else []), *half),
-                                cwd=REPO, env=settings(gpu, server, model))
+                                cwd=REPO, env=settings(gpu, server, model, krama))
                for gpu, half in enumerate(halves)]
     codes = [process.wait() for process in running]
 

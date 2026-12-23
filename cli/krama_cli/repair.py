@@ -8,8 +8,7 @@ file again and again. So here krama chooses the steps:
     3. krama hides one of those lines at a time and lets the model fill the gap, as if
        it wrote the code itself. A small model is much better at this than at saying
        which line is wrong: the tests decide that.
-       A line can also be missing, so krama opens a gap between two lines, too, and lets
-       the model add up to four. If no gap works, krama shows the model the test and one suspect with
+       If no filled gap works, krama shows the model the test and one suspect with
        those values (short functions of the same file go together), and asks for up to
        three small fixes. The model can only choose lines that ran.
     4. krama tries each fix on a copy of the project and runs the tests there.
@@ -17,13 +16,19 @@ file again and again. So here krama chooses the steps:
     5. A fix that makes all the tests pass is shown to you, and needs your yes.
 If no suspect gives a fix, the likeliest ones are asked about once more, with
 the list of what did not work.
+
+A line can also be missing. add_lines() looks for that when everything else has failed: it
+opens a gap between two lines, and lets the model add up to four.
 """
 
 import ast
 import json
 import re
+import shutil
+import tempfile
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from krama_cli.locate import find_clues, function_at, functions_in, lines_run, watch
 
@@ -35,6 +40,8 @@ OUTPUT_LINES = 25        # of how the test fails
 MOST_FIXES = 3           # fixes per question
 LINES_AROUND = 60        # of a long function, shown on each side of a gap
 MOST_ADDED = 4           # lines in one gap between two lines
+ADD_STEPS = 8            # suspects that lines are added to, at most
+ADD_ROUND = 3            # ... of them before a half fix is built on
 
 SYSTEM = """You are Krama, a careful Python programmer. A project has a bug: a test fails. You see the test, how it fails, and some of the code it runs.
 Lines marked > ran in this test. After `# <-` are the values on that line while it ran (`;` separates different times).
@@ -279,6 +286,123 @@ def whole_function(ranked, path, part):
                 if other == path and name == part[2] and first <= part[0] and part[1] <= last)
 
 
+def suspects_of(project, python):
+    """(clues, the suspects the simplest failing test runs), or (clues, []) without a failing test."""
+    clues = find_clues(project, python)
+    if not clues.test:
+        return clues, []
+    clues.values, output = watch(project, python, clues.test)
+    clues.output = "\n".join(output.splitlines()[-OUTPUT_LINES:])
+    ranked = clues.ranked
+    if clues.values:
+        # Only what this test runs can make it fail.
+        ranked = [(score, path, part) for score, path, part in ranked
+                  if any(part[0] <= line <= part[1] for line in clues.values.get(path, {}))]
+    return clues, ranked
+
+
+def can_fill_gaps(backend):
+    return backend.fill("def add(a, b):\n    ", "\n") is not None
+
+
+def never_set(clues):
+    """Does the test fail because a name was never set? Then a line is probably missing."""
+    return bool(re.search(r"^E\s+(NameError|UnboundLocalError)\b", clues.output, re.M))
+
+
+def add_lines(tools, backend, log, first_step, deadline):
+    """Look for missing lines, after repair() and the model's own steps found nothing. Returns
+    how many steps it took. It works on a copy: first of the files as they were at the start
+    (what was changed since can be wrong), then of the files as they are now. Changes of the
+    earlier steps are only replaced by something better."""
+    if not can_fill_gaps(backend):
+        return 0
+    gaps, asked = Remembering(backend), 0
+    best = None                             # (tests, from the start?, {path: new text})
+    refused = []                            # what the user said no to
+    for from_start in (True, False) if tools.edits else (True,):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            copy = Path(folder) / "project"
+            shutil.copytree(tools.project, copy, ignore=shutil.ignore_patterns(".krama", ".git", "__pycache__"))
+            if from_start:
+                tools.write_originals(copy)
+            tests, changed = tools.at_start if from_start else tools.last_tests, {}
+            while asked < ADD_STEPS and time.monotonic() < deadline:
+                clues, ranked = suspects_of(copy, tools.python)
+                better = None
+                for question in questions(ranked)[:ADD_ROUND]:
+                    if asked == ADD_STEPS or time.monotonic() > deadline:
+                        break
+                    names = ", ".join(name for _, _, name in question.parts)
+                    tools.say(f"  step {first_step + asked}: adding lines to {names} in {question.path}")
+                    log.append(f"{first_step + asked}: add lines {question.path}: {names}")
+                    asked += 1
+                    for after, shown, result in added_versions(tools, gaps, copy, clues, ranked, question, log, deadline):
+                        found = {**changed, question.path: after}
+                        if result.passed:
+                            if found not in refused and tools.use(found, from_start):
+                                return asked
+                            refused.append(found)
+                        elif is_step_forward(result, better[0] if better else tests):
+                            better = (result, question.path, after)
+                if better is None:
+                    break
+                # Not all the tests pass, but more than before: more lines may be missing.
+                tests, changed = better[0], {**changed, better[1]: better[2]}
+                (copy / better[1]).write_text(better[2], encoding="utf-8")
+                if is_step_forward(tests, best[0] if best else tools.last_tests):
+                    best = (tests, from_start, changed)
+    if best:
+        tools.use(best[2], best[1])
+    return asked
+
+
+def is_step_forward(tests, before):
+    from krama_cli.agent import is_better
+    return is_better(tests, before)
+
+
+def added_versions(tools, gaps, project, clues, ranked, question, log, deadline):
+    """(new text, what changed, the tests) for every added piece that the failing test passes with."""
+    from krama_cli.agent import run_project_tests
+    from krama_cli.backends import PromptTooLong
+    text = (project / question.path).read_text(encoding="utf-8", errors="replace")
+    values = clues.values.get(question.path) if clues.values else None
+    seen = set()
+    for part in question.parts:
+        for at, indent in places_between(text, part[0], part[1], values):
+            if time.monotonic() > deadline:
+                return
+            try:
+                found = added_lines(gaps, text, *whole_function(ranked, question.path, part), at, indent)
+            except PromptTooLong:
+                continue
+            for after, new in found:
+                if after in seen:
+                    continue
+                seen.add(after)
+                shown, change = f"after line {at}, added: {new!r}", {question.path: after}
+                if not run_project_tests(project, tools.python, change, only=clues.test).passed:
+                    log.append(f"   the test still fails: {shown}")
+                    continue
+                tests = tools.test_all(change, project)
+                log.append(f"   {'all pass' if tests.passed else f'{tests.failures} fail'}: {shown}")
+                yield after, shown, tests
+
+
+def add_where_a_name_is_missing(tools, backend, clues, ranked, log, deadline):
+    """A name that was never set nearly always means a lost line: try that before anything else,
+    in the likeliest code only. True if it fixed everything."""
+    gaps, todo = Remembering(backend), questions(ranked)[:1]
+    for question in todo:
+        tools.say(f"  a name is never set: adding lines to {question.path}")
+        log.append(f"0: add lines {question.path}: a name is never set")
+        for after, shown, tests in added_versions(tools, gaps, tools.project, clues, ranked, question, log, deadline):
+            if tests.passed and tools.use({question.path: after}, False):
+                return True
+    return False
+
+
 def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
     """Look for a fix, and make it if the user says yes. Returns how many questions were asked.
     Stops looking at `deadline` (a time.monotonic() value).
@@ -287,7 +411,7 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
     from krama_cli.backends import PromptTooLong
     asked = 0
     refused = set()          # versions of a file the user said no to
-    can_fill = backend.fill("def add(a, b):\n    ", "\n") is not None
+    can_fill = can_fill_gaps(backend)
     gaps = Remembering(backend)
     mended = []              # (path, function name) of the fixes that helped, the last one first
 
@@ -296,16 +420,12 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
 
     while asked < most_questions and not tools.last_tests.passed and not is_late():
         tools.say("  finding where the bug could be...")
-        clues = find_clues(tools.project, tools.python)
+        clues, ranked = suspects_of(tools.project, tools.python)
         if not clues.test:
             break
-        clues.values, output = watch(tools.project, tools.python, clues.test)
-        clues.output = "\n".join(output.splitlines()[-OUTPUT_LINES:])
-        ranked = clues.ranked
-        if clues.values:
-            # Only what this test runs can make it fail.
-            ranked = [(score, path, part) for score, path, part in ranked
-                      if any(part[0] <= line <= part[1] for line in clues.values.get(path, {}))]
+        if can_fill and not mended and never_set(clues) and add_where_a_name_is_missing(
+                tools, backend, clues, ranked, log, deadline):
+            return asked
         # After a fix that helped some tests, the next mistake is often close to it.
         ranked.sort(key=lambda suspect: (suspect[1], suspect[2][2]) not in mended)
         todo = questions(ranked)[:FIRST_ROUND]
@@ -347,21 +467,10 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
                     if found:
                         yield found[0], f"line {number}: {text.splitlines()[number - 1].strip()!r} -> {found[1]!r}"
 
-        def with_more_lines(question, text, values):
-            """(new text, what changed) for each place in the question's code where a line could be missing."""
-            for part in question.parts:
-                for at, indent in places_between(text, part[0], part[1], values):
-                    try:
-                        found = added_lines(gaps, text, *whole_function(ranked, question.path, part), at, indent)
-                    except PromptTooLong:
-                        continue
-                    for after, new in found:
-                        yield after, f"after line {at}, added: {new!r}"
-
-        def try_gaps(question, versions):
-            """True if one of these versions works and the user said yes."""
+        def try_gaps(question):
+            """True if a line written anew works and the user said yes."""
             text = (tools.project / question.path).read_text(encoding="utf-8", errors="replace")
-            for after, shown in versions(question, text, clues.values.get(question.path) if clues.values else None):
+            for after, shown in rewritten(question, text, clues.values.get(question.path) if clues.values else None):
                 if (question.path, after) not in seen | refused and works(question, after, shown):
                     return True
                 if is_late():
@@ -378,19 +487,12 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
             tools.say(f"  step {asked}: {doing} {names} in {question.path}")
             log.append(f"{asked}: {short} {question.path}: {names}")
 
-        # A lost line often leaves a name that was never set. Then adding goes first.
-        ways = [("rewriting, one line at a time:", "fill gaps", rewritten),
-                ("adding lines to", "add lines", with_more_lines)]
-        if re.search(r"^E\s+(NameError|UnboundLocalError)\b", clues.output, re.M):
-            ways.reverse()
-        # The likeliest code gets both ways at once, the rest only the first: the time is limited.
         for question in todo if can_fill else []:
-            for doing, short, versions in ways if question is todo[0] else ways[:1]:
-                if asked == most_questions or is_late():
-                    break
-                start_step(question, doing, short)
-                if try_gaps(question, versions):
-                    return asked
+            if asked == most_questions or is_late():
+                break
+            start_step(question, "rewriting, one line at a time:", "fill gaps")
+            if try_gaps(question):
+                return asked
 
         for question in todo + todo[:SECOND_ROUND] if best is None else []:
             if asked == most_questions or is_late():
@@ -421,12 +523,6 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
                     continue
                 if works(question, after, shown):
                     return asked
-        for question in todo[1:] if can_fill and best is None else []:
-            if asked == most_questions or is_late():
-                break
-            start_step(question, *ways[1][:2])
-            if try_gaps(question, ways[1][2]):
-                return asked
         if best is None:
             break
         # No fix makes everything pass, but one helps: there may be a second bug.
