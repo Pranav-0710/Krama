@@ -345,6 +345,30 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
   - Tried on this laptop (15.6 GB): `krama setup --model-file` with the 7B took 15 seconds (fingerprint check and copy); a plain `krama setup` then said "Qwen2.5-Coder-7B, because this computer has 16 GB of memory" and "already set up".
     - A question with the self-check ("second largest number in a list") took 2 min 10 s. The code was right. 3 of Krama's 5 own tests failed because the tests were wrong (one expected -3 as the second largest of -2, -3, -1, -4, -5; two expected None where the code raises an error), and krama kept the right answer. Asked who it is, it said it is Krama, with no claim about who trained it.
   - Not yet verified: a real download of the 7B on a fresh computer.
+- Faster tutor answers and better self-tests, 2026-12-22:
+  - The plain 7B never followed the short Plan / Code / Why format (0 of 24 answers), so its instruction now spells the format out: 856 characters per answer instead of 1,985. The tutor exam stayed at 21/24 (`selfcheck-run13.json`).
+  - Krama's own tests now work for FastAPI answers: 12 of 12 answers got usable tests (2 of 12 before). Both wrong answers were flagged and no right one was. These 12 were also used for tuning.
+  - llama-server runs with `--load-mode none`: 4.7 GB of memory instead of about 7, and no slower in 3 of 3 rounds.
+- `krama fix` on real projects, 2026-12-22 to 2026-12-23:
+  - The test (`eval/real_bench.py`): six projects from PyPI (python-slugify, itsdangerous, python-dotenv, humanize, cachetools, parse), each with a one-line bug put in. The agent must make the project's own tests pass, on a laptop CPU with the plain 7B.
+  - On six bugs used for tuning:
+
+    | Version | Solved |
+    |---|---|
+    | v2: suspects listed, the model picks its own steps | 1 of 6 |
+    | v3: one suspect function at a time | 1 of 6 |
+    | v4: only lines that ran, with their real values | 1 of 5 (stopped early) |
+    | v5: gap filling | 5 of 6 (parse crashed krama) |
+
+  - What the misses showed: the model saw `age = 1, max_age = 10` on the wrong line `if age < max_age:` and still blamed another line. It is weak at saying which line is wrong.
+  - Gap filling (`repair.py`) does not ask it that. krama finds the likeliest functions (`locate.py`), runs the simplest failing test, hides one line it ran at a time, and lets the model write that line anew. The tests decide. Questions are only the fallback.
+  - The fair test: 12 new bugs, picked by chance before the method was finished and not looked at until this one run (`real-qwen-7b-new-v1.json`):
+    - 9 of 12 made all the tests pass, but only **8 of 12 are right**. Every fix was compared with the original code. The wrong one, in python-slugify, makes text given as bytes always raise an error, and no test of that project notices.
+    - The fixes took 19 to 345 seconds. The 3 misses took 12, 13 and 112 minutes.
+  - Limits: every bug is a small one-line mistake, the kind gap filling suits best. The projects are well known, so the model may remember parts of them. Bugs that need several lines, or new features, are not measured on large projects.
+  - After these changes the 40 small projects score 40/40 (v7: 39), about 30 s each (`agent-qwen-7b-v8.json`). They were used for tuning, so this only shows that nothing got worse. The exam was not run again.
+  - Fixed afterwards: a crash when none of a suspect's lines had run, and no time limit (now 20 minutes for a large project). The parse bug that crashed krama now ends after 14 minutes without a crash, but is still not solved.
+  - Also: a change that makes a large project worse is undone, files are put back when nothing helped, and Windows line endings are kept.
 
 ## Not yet verified
 

@@ -85,6 +85,20 @@ def test_a_test_can_set_things_up_first():
     assert evaluate(COUNTER, tests, PYTHON).status == "passed"
 
 
+def test_a_test_may_make_its_own_client():
+    # The 7B often starts a test this way, although `client` is already there.
+    report = evaluate(COUNTER, ["client = TestClient(app); assert client.get('/counter').json() == {'value': 0}"], PYTHON)
+    assert report.status == "passed"
+
+
+def test_tests_written_as_one_story_pass_in_order():
+    story = ["assert client.put('/counter', json={'value': 5}).json() == {'value': 5}",
+             "assert client.get('/counter').json() == {'value': 5}"]      # only true after the first test
+    assert evaluate(COUNTER, story, PYTHON).status == "passed"
+    broken = COUNTER.replace("counter['value'] = body.value", "pass")
+    assert evaluate(broken, story, PYTHON).status == "failed"              # wrong code still fails
+
+
 def test_write_tests_drops_unsafe_broken_and_wrong_endpoint_tests():
     backend = FakeBackend([], [
         "assert client.get('/counter').status_code == 200",     # kept

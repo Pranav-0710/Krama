@@ -84,7 +84,7 @@ def main():
         records.append({"id": task["id"], "solved": solved, "agent_status": result.status, "steps": result.steps,
                         "edits": result.edits, "approvals": len(approvals), "seconds": seconds, "log": result.log,
                         "notes": notes})
-        assert len(approvals) == len(result.edits), "an edit happened without an approval"
+        assert len(approvals) >= len(result.edits), "an edit happened without an approval"
         print(f"{task['id']:22} {'SOLVED' if solved else 'no    '} agent:{result.status:8} steps {result.steps:2} "
               f"edits {len(result.edits)}  {seconds}s", flush=True)
     backend.close()

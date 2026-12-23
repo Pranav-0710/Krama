@@ -6,7 +6,9 @@ import sys
 
 import pytest
 
-from krama_cli.agent import list_files, run_agent
+from krama_cli.agent import TestRun, is_better, is_worse, list_files, run_agent
+from krama_cli.locate import watch
+from krama_cli.repair import choices, corrected, questions, with_values, fill_gap
 
 PYTHON = sys.executable
 BUGGY = {"calc.py": "def add(a, b):\n    return a - b\n",
@@ -25,6 +27,21 @@ class ScriptedModel:
         if self.actions:
             return self.actions.pop(0)
         return json.dumps({"thought": "done", "tool": "finish", "summary": "no more actions"})
+
+    def fill(self, before, after):
+        return None
+
+
+class GapModel(ScriptedModel):
+    """Fills the gap at a line that starts with `start` with `line`, and any other gap with nonsense."""
+
+    def __init__(self, lines, *actions):
+        super().__init__(*actions)
+        self.lines, self.gaps = lines, []
+
+    def fill(self, before, after):
+        self.gaps.append((before, after))
+        return self.lines.get(before.split("\n")[-2] if "\n" in before else "", "nonsense (")
 
 
 @pytest.fixture
@@ -309,3 +326,245 @@ def test_other_projects_do_not_get_the_fastapi_reminder(project):
     (project / "test_api.py").write_text("from fastapi.testclient import TestClient\n", encoding="utf-8")
     (project / "notes.py").write_text("# we might use fastapi later\n", encoding="utf-8")
     assert FASTAPI_NOTE not in start_message("Fix it", project, Tests())
+
+
+def test_code_in_a_src_folder_is_found(tmp_path):
+    from krama_cli.agent import run_project_tests
+    (tmp_path / "src" / "shapes").mkdir(parents=True)
+    (tmp_path / "src" / "shapes" / "__init__.py").write_text("def area(w, h):\n    return w * h\n", encoding="utf-8")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_shapes.py").write_text(
+        "from shapes import area\n\ndef test_area():\n    assert area(2, 3) == 6\n", encoding="utf-8")
+    result = run_project_tests(tmp_path, PYTHON)
+    assert result.passed, result.output
+
+
+def test_code_in_a_src_folder_is_found(tmp_path):
+    from krama_cli.agent import run_project_tests
+    write(tmp_path, {"src/shapes/__init__.py": "def area(w, h):\n    return w * h\n",
+                     "tests/test_shapes.py": "from shapes import area\n\ndef test_area():\n    assert area(2, 3) == 6\n"})
+    result = run_project_tests(tmp_path, PYTHON)
+    assert result.passed, result.output
+
+
+def test_the_projects_own_steps_show_when_a_test_changes_folder(tmp_path):
+    from krama_cli.agent import run_project_tests
+    write(tmp_path, {"calc.py": "def half(n):\n    raise ValueError('no')\n",
+                     "test_calc.py": "from calc import half\n\ndef test_half(tmp_path, monkeypatch):\n"
+                                     "    monkeypatch.chdir(tmp_path)\n    assert half(4) == 2\n"})
+    output = run_project_tests(tmp_path, PYTHON).output
+    assert "calc.py:2: in half" in output and "hidden" not in output
+
+
+def test_a_change_that_changes_nothing_is_refused(project):
+    model = ScriptedModel(fix_action(new="return a - b"))
+    result = run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None)
+    assert result.edits == [] and "nothing would change" in model.seen[1]
+
+
+# ---- large projects
+
+def write(folder, files):
+    for path, text in files.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def large(tmp_path):
+    filler = "".join(f"def other_{n}(x):\n    return x + {n}\n\n\n" for n in range(90))
+    write(tmp_path, {
+        "shop.py": filler + "def total(prices):\n    return sum(prices) - 1\n\n\ndef count(prices):\n    return len(prices)\n",
+        "test_shop.py": "from shop import count, other_3, total\n\ndef test_total():\n    assert total([1, 2]) == 3\n\n"
+                        "def test_count():\n    assert count([1, 2]) == 2\n\ndef test_other():\n    assert other_3(1) == 4\n"})
+    return tmp_path
+
+
+def test_a_large_project_shows_the_code_that_probably_holds_the_bug(large):
+    model = ScriptedModel(fix_action("shop.py", "return sum(prices) - 1", "return sum(prices)"))
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None, repair=False)
+    assert result.status == "solved"
+    assert "total in shop.py:" in model.seen[0] and "361 | def total(prices):" in model.seen[0]
+    assert "assert total([1, 2]) == 3" in model.seen[0] and "count in shop.py" not in model.seen[0]
+
+
+def test_a_large_project_can_be_searched_and_read_from_any_line(large):
+    model = ScriptedModel({"thought": "", "tool": "find", "old": "sum(prices)"},
+                          {"thought": "", "tool": "read_file", "path": "shop.py"},
+                          {"thought": "", "tool": "read_file", "path": "shop.py", "line": 361})
+    run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None, repair=False)
+    assert "shop.py:362: return sum(prices) - 1" in model.seen[1]
+    assert "line 1: other_0" in model.seen[2]
+    assert " 362 |     return sum(prices) - 1" in model.seen[3] and "other_0" not in model.seen[3]
+
+
+def test_in_a_large_project_a_change_that_breaks_more_is_undone(large):
+    before = (large / "shop.py").read_text(encoding="utf-8")
+    model = ScriptedModel(fix_action("shop.py", "return len(prices)", "return 0"))
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None, repair=False)
+    assert "made it worse: 2 tests failed and 1 passed, before it 1 failed and 2 passed" in model.seen[1]
+    assert (large / "shop.py").read_text(encoding="utf-8") == before and result.edits == []
+
+
+def test_a_small_project_keeps_its_short_prompt(project):
+    model = ScriptedModel()
+    run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None)
+    assert "probably" not in model.seen[0]
+
+
+# ---- repair.py: one suspect at a time
+
+def fixes(*found):
+    return {"thought": "", "fixes": [{"line": line, "old": old, "new": new} for line, old, new in found]}
+
+
+def text_of(large):
+    return (large / "shop.py").read_text(encoding="utf-8")
+
+
+def test_repair_asks_about_the_suspect_and_makes_only_the_fix_that_works(large):
+    shown = []
+    model = ScriptedModel(fixes((362, "return sum(prices) - 1", "return 0"),
+                                (362, "return sum(prices) - 1", "return sum(prices)")))
+    result = run_agent("fix it", large, model, PYTHON, lambda path, diff: shown.append(diff) or True,
+                       say=lambda text: None)
+    assert result.status == "solved" and result.steps == 1 and result.edits == ["shop.py"]
+    assert "def total(prices):\n    return sum(prices)\n" in text_of(large)
+    assert len(shown) == 1 and "return 0" not in shown[0]               # the wrong one was never shown or made
+    assert "> 362 |     return sum(prices) - 1   # <- prices = [1, 2], returns 2" in model.seen[0] and "assert total([1, 2]) == 3" in model.seen[0]
+
+
+def test_repair_says_what_was_tried_when_it_asks_again(large):
+    model = ScriptedModel(fixes((362, "return sum(prices) - 1", "return 0")),
+                          fixes((362, "sum(prices) - 1", "sum(prices)")))
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "solved" and "did not work" not in model.seen[0]
+    assert "did not work" in model.seen[1] and "return 0" in model.seen[1]
+
+
+def test_repair_needs_a_yes(large):
+    before = text_of(large)
+    model = ScriptedModel(fixes((362, "return sum(prices) - 1", "return sum(prices)")))
+    result = run_agent("fix it", large, model, PYTHON, lambda path, diff: False, say=lambda text: None)
+    assert result.status != "solved" and text_of(large) == before and result.edits == []
+
+
+def test_repair_finds_two_bugs_one_after_the_other(large):
+    (large / "shop.py").write_text(text_of(large).replace("return len(prices)", "return len(prices) + 1"), encoding="utf-8")
+    both = fixes((362, "return sum(prices) - 1", "return sum(prices)"), (366, "return len(prices) + 1", "return len(prices)"))
+    result = run_agent("fix it", large, ScriptedModel(both, both, both, both), PYTHON, yes, say=lambda text: None)
+    assert result.status == "solved" and result.edits == ["shop.py", "shop.py"]
+
+
+def test_repair_leaves_the_files_alone_when_nothing_works(large):
+    before = text_of(large)
+    model = ScriptedModel("not json", fixes((1, "not in the file", "x")), fixes((362, "return sum(prices) - 1", "return (")))
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "gave up" and text_of(large) == before
+
+
+def test_repair_fills_gaps_before_it_asks(large):
+    model = GapModel({"def total(prices):": "return sum(prices)  # add them up"})
+    shown = []
+    result = run_agent("fix it", large, model, PYTHON, lambda path, diff: shown.append(diff) or True,
+                       say=lambda text: None)
+    assert result.status == "solved" and result.steps == 1 and model.seen == [] and len(shown) == 1
+    assert "def total(prices):\n    return sum(prices)\n" in text_of(large)       # without the remark
+    assert not any("sum(prices) - 1" in before + after for before, after in model.gaps[1:]
+                   if before.endswith("def total(prices):\n    "))                 # the model never sees the hidden line
+
+
+def test_repair_asks_when_no_filled_gap_works(large):
+    model = GapModel({"def total(prices):": "return 0"}, fixes((362, "return sum(prices) - 1", "return sum(prices)")))
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "solved" and result.steps > 1 and len(model.seen) == 1
+    assert "did not work" not in model.seen[0]
+
+
+def test_a_question_without_lines_that_ran_is_not_asked():
+    from krama_cli.repair import Question, ask_for_fixes
+    clues = type("Clues", (), {"values": {"a.py": {9: []}}, "source": "", "output": ""})()
+    model = ScriptedModel()
+    assert ask_for_fixes(model, "fix", clues, "x = 1\n", Question("a.py", [(1, 1, "a")])) == [] and model.seen == []
+
+
+def test_a_large_project_has_a_time_limit(large, monkeypatch):
+    from krama_cli import agent
+    monkeypatch.setattr(agent, "LARGE_TIME_LIMIT", -1)
+    before, model = text_of(large), GapModel({"def total(prices):": "return sum(prices)"})
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "stopped" and "minutes" in result.summary and result.steps == 0
+    assert model.seen == [] and text_of(large) == before
+
+
+def test_a_filled_gap_that_changes_nothing_or_is_not_python_is_skipped():
+    text = "def f(x):\n    if x > 3:\n        return 'a # b'\n    return x\n"
+    fill = lambda new: fill_gap(type("Model", (), {"fill": lambda self, before, after: new})(), text, 1, 4, 3)
+    assert fill('return "a # b"  # the same') is None and fill("return (") is None and fill("") is None
+    assert fill("return 'c  # d'  # new")[1] in ("return 'c  # d'  # new", "return 'c  # d'")
+    assert fill("return 1  # one") == (text.replace("'a # b'", "1"), "return 1")
+
+
+def test_a_fix_goes_to_the_place_nearest_to_its_line():
+    text = "def a():\n    x = 1\n    y = 2\n    x = 1\n\ndef b():\n    x = 1\n"
+    fix = {"line": 4, "old": "x = 1", "new": "x = 3\nz = 4"}
+    assert corrected(text, [(1, 4, "a")], fix) == text.replace("y = 2\n    x = 1", "y = 2\n    x = 3\n    z = 4")
+    assert corrected(text, [(1, 4, "a")], {"line": 7, "old": "def b():", "new": "def c():"}) is None
+
+
+def test_long_functions_are_asked_about_in_parts_and_short_ones_together():
+    found = questions([(1, "a.py", (1, 250, "long")), (0.9, "b.py", (1, 5, "one")), (0.8, "b.py", (7, 9, "two")),
+                       (0.7, "b.py", (2, 4, "one.inner"))])
+    assert [(q.path, [part[:2] for part in q.parts]) for q in found] == [
+        ("a.py", [(1, 100)]), ("a.py", [(101, 200)]), ("a.py", [(201, 250)]), ("b.py", [(1, 5), (7, 9)])]
+
+
+# ---- giving up
+
+def test_changes_that_did_not_help_are_put_back(project):
+    model = ScriptedModel(fix_action(new="return a * b"),
+                          {"thought": "", "tool": "create_file", "path": "extra.py", "new": "x = 1\n"})
+    result = run_agent("fix it", project, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "gave up" and "put back" in result.summary and result.edits == []
+    assert (project / "calc.py").read_text() == BUGGY["calc.py"] and not (project / "extra.py").exists()
+    kept = [path.read_text() for path in (project / ".krama" / "backups").rglob("calc.py")]
+    assert any("a * b" in text for text in kept)
+
+
+def test_changes_that_helped_some_tests_are_kept(project):
+    (project / "test_more.py").write_text("def test_never():\n    assert False\n", encoding="utf-8")
+    result = run_agent("fix it", project, ScriptedModel(fix_action()), PYTHON, yes, say=lambda text: None)
+    assert result.status == "gave up" and result.edits == ["calc.py"]
+    assert "a + b" in (project / "calc.py").read_text()
+
+
+def test_a_file_that_cannot_be_loaded_counts_as_worse():
+    before, broken = TestRun(False, "", 6, 90), TestRun(False, "", 1, 0)
+    assert is_worse(broken, before) and is_better(before, broken)
+
+
+@pytest.mark.parametrize("ending", [b"\n", b"\r\n"])
+def test_a_change_keeps_the_files_line_endings(project, ending):
+    (project / "calc.py").write_bytes(BUGGY["calc.py"].encode().replace(b"\n", ending))
+    run_agent("fix it", project, ScriptedModel(fix_action()), PYTHON, yes, say=lambda text: None)
+    assert (project / "calc.py").read_bytes() == b"def add(a, b):\n    return a + b\n".replace(b"\n", ending)
+
+
+def test_repair_offers_only_lines_the_failing_test_ran():
+    text = ("def f(x):\n    # a note\n    if (x >\n            3):\n        return 1\n    try:\n        y = g(x)\n"
+            "    except ValueError:\n        y = 0\n    return y\n")
+    ran = {1: [], 3: ["x = 1"], 6: [], 7: [], 10: ["y = 2"]}
+    assert choices(text, [(1, 10, "f")], ran) == [1, 3, 4, 6, 7, 10]
+    assert choices(text, [(1, 10, "f")], None) == [1, 3, 4, 5, 6, 7, 8, 9, 10]
+    assert with_values(text, 10, 10, ran) == ">  10 |     return y   # <- y = 2"
+
+
+def test_watching_a_test_notes_plain_values_and_what_self_holds(tmp_path):
+    write(tmp_path, {"box.py": "class Box:\n    def __init__(self, size):\n        self.size = size\n\n"
+                               "    def grow(self, times):\n        total = self.size\n        for n in range(times):\n"
+                               "            total += n\n        return total\n",
+                     "test_box.py": "from box import Box\n\ndef test_grow():\n    assert Box(2).grow(3) == 6\n"})
+    values, output = watch(tmp_path, PYTHON, "test_box.py::test_grow")
+    assert values["box.py"][6] == ["self.size = 2, total = 2"]
+    assert values["box.py"][8] == ["n = 0, total = 2", "n = 1, total = 3", "n = 2, total = 5"]
+    assert values["box.py"][9] == ["total = 5, returns 5"] and "assert 5 == 6" in output

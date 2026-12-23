@@ -96,3 +96,27 @@ def test_the_system_line_names_the_model_size():
     assert backends.krama_system("models/qwen2.5-coder-7b-instruct-q4_k_m.gguf") == backends.PLAIN_SYSTEM
     assert OllamaBackend(model="qwen2.5-coder:7b").system == backends.PLAIN_SYSTEM
     assert "CoBeDigger" not in backends.PLAIN_SYSTEM
+    # They never learnt Krama's answer format either, so their line spells it out.
+    for part in ("'Plan:'", "'Code:'", "'Why:'", "short"):
+        assert part in backends.PLAIN_SYSTEM
+
+
+def test_the_engine_fills_a_gap_only_with_models_that_learnt_it(monkeypatch):
+    from krama_cli.backends import LlamaServerBackend
+    sent = []
+
+    class Running:
+        def poll(self):
+            return None
+
+    def engine(model):
+        backend = LlamaServerBackend(files=("server", model))
+        backend.process = Running()
+        monkeypatch.setattr(backend, "post", lambda path, body: sent.append((path, body)) or b'{"content": "x = 1"}')
+        backend.close = lambda: None
+        return backend
+
+    assert engine("other-model.gguf").fill("a\n", "\nb") is None and sent == []
+    assert engine("qwen2.5-coder-7b.gguf").fill("a\n", "\nb") == "x = 1"
+    path, body = sent[0]
+    assert path == "/completion" and body["prompt"] == "<|fim_prefix|>a\n<|fim_suffix|>\nb<|fim_middle|>"
