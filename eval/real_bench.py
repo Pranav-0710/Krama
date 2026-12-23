@@ -10,11 +10,16 @@ repository: unpack each PyPI source file into FOLDER/<name>/ first.
     ... FOLDER --make-bugs                      picks two new bugs per project by chance (real_bugs.json)
     ... FOLDER LABEL MODEL --new-bugs [NAME ...]    the fair test: krama was not tuned on these
 
+    ... FOLDER --make-long-bugs                 the same with bugs of several lines (real_bugs_long.json)
+    ... FOLDER --check --long-bugs [NAME ...]
+    ... FOLDER LABEL MODEL --long-bugs [NAME ...]
+
 --check proves each project passes as published and fails with its bug.
 Results: eval/results/real-<LABEL>.json, with every message krama and the model sent.
 """
 
 import ast
+import difflib
 import json
 import random
 import re
@@ -28,6 +33,7 @@ from pathlib import Path
 from krama_cli.agent import is_test_file, run_agent, run_project_tests
 
 BUGS = Path(__file__).parent / "real_bugs.json"       # made by --make-bugs
+LONG_BUGS = Path(__file__).parent / "real_bugs_long.json"     # made by --make-long-bugs
 
 # name: (version, test files left out, file, right code, buggy code).
 # Tests are left out when they start other programs (krama's limited process does
@@ -68,11 +74,19 @@ def prepare(source, name, target, buggy=True, bug=None):
     text = (target / path).read_text(encoding="utf-8")
     assert text.count(right) == 1, f"{name}: the bug's place was found {text.count(right)} times"
     if bug:
-        raw = (target / bug["path"]).read_text(encoding="utf-8").encode("utf-8")
-        (target / bug["path"]).write_bytes(raw[:bug["start"]] + bug["new"].encode() + raw[bug["end"]:])
+        good = (target / bug["path"]).read_text(encoding="utf-8")
+        (target / bug["path"]).write_bytes(with_changes(good, bug.get("changes", [bug])).encode("utf-8"))
     elif buggy:
         (target / path).write_text(text.replace(right, wrong), encoding="utf-8")
     return {p: p.read_bytes() for p in target.rglob("*.py") if is_test_file(p.relative_to(target))}
+
+
+def with_changes(text, changes):
+    """`text` with each {"start", "end", "new"} made (places count bytes)."""
+    raw = text.encode("utf-8")
+    for change in sorted(changes, key=lambda change: -change["start"]):       # the last first: places stay right
+        raw = raw[:change["start"]] + change["new"].encode() + raw[change["end"]:]
+    return raw.decode("utf-8")
 
 
 SWAPS = {ast.Lt: "<=", ast.LtE: "<", ast.Gt: ">=", ast.GtE: ">", ast.Eq: "!=", ast.NotEq: "==", ast.Is: "is not",
@@ -141,6 +155,93 @@ def make_bugs(source, name, many=2, seed=2026):
     return kept
 
 
+def functions(text):
+    return [node for node in ast.walk(ast.parse(text)) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+
+
+def two_mistakes(text):
+    """[[change, change]]: two of the possible_bugs, on different lines of one function."""
+    raw, places = text.encode("utf-8"), {}
+    for start, end, new in possible_bugs(text):
+        line = raw[:start].count(b"\n") + 1
+        around = [f for f in functions(text) if f.lineno <= line <= f.end_lineno]
+        inner = max(around, key=lambda f: f.lineno)
+        places.setdefault((inner.lineno, inner.end_lineno), []).append((line, {"start": start, "end": end, "new": new}))
+    return [[one, two] for found in places.values() for at, (line, one) in enumerate(found)
+            for other, two in found[at + 1:] if other != line]
+
+
+def lost_lines(text):
+    """[[change]]: 2 to 4 neighbouring lines of a function that are gone. They are whole
+    statements: one `if` or `for` with its lines, or a few simple statements in a row."""
+    lines = text.encode("utf-8").splitlines(True)
+    found = set()
+    for function in functions(text):
+        for block in ast.walk(function):
+            for name in ("body", "orelse", "finalbody"):
+                body = getattr(block, name, None)
+                if not isinstance(body, list):
+                    continue
+                for first in range(len(body)):
+                    for last in range(first, len(body)):
+                        group = body[first:last + 1]
+                        start, end = group[0].lineno, group[-1].end_lineno
+                        if not 2 <= end - start + 1 <= 4 or len(group) == len(body):
+                            continue                                # an empty block is not Python
+                        if any(isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant) for s in group):
+                            continue                                # a docstring
+                        if len(group) > 1 and any(hasattr(s, "body") for s in group):
+                            continue
+                        if any(isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) for s in group):
+                            continue
+                        found.add((sum(map(len, lines[:start - 1])), sum(map(len, lines[:end]))))
+    return [[{"start": start, "end": end, "new": ""}] for start, end in sorted(found)]
+
+
+def make_long_bugs(source, name, seed=2027):
+    """One bug of each kind, picked by chance like in make_bugs. Both mistakes of a pair
+    matter: the tests also fail when only one of them is there."""
+    chance, kept = random.Random(f"{seed}-{name}"), []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        project = Path(folder) / name
+        prepare(source, name, project, buggy=False)
+        package = project / Path(PROJECTS[name][2]).parent
+        texts = {file.relative_to(project).as_posix(): file.read_text(encoding="utf-8")
+                 for file in sorted(package.rglob("*.py"))}
+
+        def noticed(path, changes):
+            tests = run_project_tests(project, sys.executable, {path: with_changes(texts[path], changes)})
+            return tests.failures and tests.passes
+
+        for kind, places_in in (("two mistakes", two_mistakes), ("lost lines", lost_lines)):
+            places = [(path, changes) for path, text in texts.items() for changes in places_in(text)]
+            chance.shuffle(places)
+            for path, changes in places:
+                if any(path == bug["path"] and abs(changes[0]["start"] - bug["changes"][0]["start"]) <= 500 for bug in kept):
+                    continue
+                try:
+                    ast.parse(with_changes(texts[path], changes))
+                except SyntaxError:
+                    continue
+                if noticed(path, changes) and (len(changes) == 1 or all(noticed(path, [one]) for one in changes)):
+                    kept.append({"kind": kind, "path": path, "changes": changes})
+                    break
+    return kept
+
+
+def check_made(source, name, bugs):
+    """Does each made-up bug make some tests fail, and does the published code pass? Shows no code."""
+    for bug in bugs:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            good, bad = Path(folder) / "good", Path(folder) / "bad"
+            prepare(source, name, good, buggy=False)
+            prepare(source, name, bad, bug=bug)
+            before, after = run_project_tests(good, sys.executable), run_project_tests(bad, sys.executable)
+        fine = before.passed and not after.passed and after.passes
+        print(f"{name:15} {bug.get('kind', ''):12} {'ok' if fine else 'PROBLEM'} | {before.output.splitlines()[-1]}"
+              f" -> {after.output.splitlines()[-1]}", flush=True)
+
+
 def check(source, names):
     for name in names:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -172,23 +273,44 @@ class Recorder:
         return reply
 
 
+def differences(published, project):
+    """What still differs from the published code at the end. Nothing: the fix is surely right.
+    Something, while the tests pass: a person must judge it."""
+    found = []
+    for file in sorted(project.rglob("*.py")):
+        path = file.relative_to(project)
+        if path.parts[0] == ".krama":
+            continue                                # krama's own backup copies
+        now = file.read_text(encoding="utf-8").splitlines()
+        before = (published / path).read_text(encoding="utf-8").splitlines() if (published / path).exists() else []
+        found += difflib.unified_diff(before, now, f"published/{path.as_posix()}", f"krama/{path.as_posix()}", lineterm="", n=1)
+    return "\n".join(found)
+
+
 def main():
     source, rest = sys.argv[1], sys.argv[2:]
+    if "--check" in rest and "--long-bugs" in rest:
+        made = json.loads(LONG_BUGS.read_text(encoding="utf-8"))
+        names = [word for word in rest if not word.startswith("--")] or list(PROJECTS)
+        with ThreadPoolExecutor(3) as pool:
+            list(pool.map(lambda name: check_made(source, name, made[name]), names))
+        return
     if rest[0] == "--check":
         check(source, rest[1:] or PROJECTS)
         return
-    if rest[0] == "--make-bugs":
+    if rest[0] in ("--make-bugs", "--make-long-bugs"):
+        make, target = (make_bugs, BUGS) if rest[0] == "--make-bugs" else (make_long_bugs, LONG_BUGS)
         with ThreadPoolExecutor(3) as pool:
-            made = dict(zip(PROJECTS, pool.map(lambda name: make_bugs(source, name), PROJECTS)))
-        BUGS.write_text(json.dumps(made, indent=1), encoding="utf-8")
+            made = dict(zip(PROJECTS, pool.map(lambda name: make(source, name), PROJECTS)))
+        target.write_text(json.dumps(made, indent=1), encoding="utf-8")
         print({name: len(bugs) for name, bugs in made.items()})
         return
     from krama_cli.backends import make_backend
-    new_bugs = "--new-bugs" in rest
-    rest = [word for word in rest if word != "--new-bugs"]
+    bugs_from = LONG_BUGS if "--long-bugs" in rest else BUGS if "--new-bugs" in rest else None
+    rest = [word for word in rest if word not in ("--new-bugs", "--long-bugs")]
     label, model, names = rest[0], rest[1], rest[2:] or list(PROJECTS)
-    made = json.loads(BUGS.read_text(encoding="utf-8")) if new_bugs else {}
-    jobs = [(name, bug) for name in names for bug in (made[name] if new_bugs else [None])]
+    made = json.loads(bugs_from.read_text(encoding="utf-8")) if bugs_from else {}
+    jobs = [(name, bug) for name in names for bug in (made[name] if bugs_from else [None])]
     backend = make_backend("local", model, context=8192)
     records = []
     for name, bug in jobs:
@@ -196,6 +318,7 @@ def main():
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             project = Path(folder) / name
             tests = prepare(source, name, project, bug=bug)
+            prepare(source, name, Path(folder) / "published", buggy=False)
             started, problem = time.monotonic(), ""
             try:
                 result = run_agent("Make the failing tests pass.", project, recorder, sys.executable,
@@ -208,9 +331,12 @@ def main():
             for path, text in tests.items():             # put the original tests back
                 path.write_bytes(text)
             solved = run_project_tests(project, sys.executable).passed
+            left = differences(Path(folder) / "published", project)
         records.append({"id": name, "bug": bug, "solved": solved, "agent_status": status, "steps": steps, "edits": edits,
-                        "seconds": seconds, "log": log, "problem": problem, "calls": recorder.calls})
-        print(f"{name:15} {'SOLVED' if solved else 'no    '} agent:{status:8} steps {steps:2} edits {len(edits)} "
+                        "seconds": seconds, "log": log, "problem": problem, "left": left, "calls": recorder.calls})
+        kind = (bug or {}).get("kind", "")
+        same = " (same as published)" if solved and not left else ""
+        print(f"{name:15} {kind:12} {'SOLVED' if solved else 'no    '}{same} agent:{status:8} steps {steps:2} edits {len(edits)} "
               f"{seconds}s {problem}", flush=True)
         (Path(__file__).parent / "results" / f"real-{label}.json").write_text(json.dumps(records, indent=1), encoding="utf-8")
     backend.close()

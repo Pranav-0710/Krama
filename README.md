@@ -369,6 +369,12 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
   - After these changes the 40 small projects score 40/40 (v7: 39), about 30 s each (`agent-qwen-7b-v8.json`). They were used for tuning, so this only shows that nothing got worse. The 20-project exam then scored 18/20 (`agent-qwen-7b-v8-exam.json`; v7: 19): `exam-pop-empty` was solved before and is missed now, and `exam-add-api-delete` is still missed. One project is too small a change to prove krama got worse, but the exam shows no gain on small projects.
   - Fixed afterwards: a crash when none of a suspect's lines had run, and no time limit (now 20 minutes for a large project). The parse bug that crashed krama now ends after 14 minutes without a crash, but is still not solved.
   - Also: a change that makes a large project worse is undone, files are put back when nothing helped, and Windows line endings are kept.
+- `krama fix` on bugs of several lines, 2026-12-23:
+  - Twelve new bugs in the same six projects, picked by chance and not looked at before the run (`eval/real_bugs_long.json`): in each project two mistakes in one function, and 2 to 4 neighbouring lines that are gone.
+  - First run, on the laptop (`real-qwen-7b-long-v1.json`): **2 of 12**, both compared with the published code and right. Two mistakes: 1 of 6. Lost lines: 1 of 6. On one-line bugs it was 8 of 12. The first bug and most of the second ran on battery.
+  - Why it missed 10: gap filling writes a line anew but never adds one; with two mistakes it often fixed one and did not reach the other, or no test got better until both were fixed. 5 of the 10 ran into the 20-minute limit.
+  - Found on the way: a wrong fix made 142 tests skip, and pytest calls that a pass. A second check put the file back, but only large projects have that check.
+  - `kaggle/bench.py` runs the same test on Kaggle's GPUs, to try ideas without using the laptop. Not run yet.
 
 ## Not yet verified
 
