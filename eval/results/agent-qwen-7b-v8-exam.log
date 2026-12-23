@@ -1,0 +1,28 @@
+   Building krama-cli @ file:///Z:/PROJECTS/PROJECTS/krama/cli
+Downloading pygments (1.2MiB)
+Downloading pydantic-core (2.2MiB)
+ Downloaded pydantic-core
+ Downloaded pygments
+      Built krama-cli @ file:///Z:/PROJECTS/PROJECTS/krama/cli
+Installed 22 packages in 1.09s
+exam-grade             SOLVED agent:solved   steps  2 edits 1  46s
+exam-subtotal          SOLVED agent:solved   steps  2 edits 1  21s
+exam-unique            SOLVED agent:solved   steps  1 edits 0  7s
+exam-word-lengths      SOLVED agent:solved   steps  2 edits 1  34s
+exam-api-missing-user  SOLVED agent:solved   steps  3 edits 2  44s
+exam-freezing          SOLVED agent:solved   steps  9 edits 4  135s
+exam-pop-empty         no     agent:stopped  steps 15 edits 0  330s
+exam-api-add-numbers   SOLVED agent:solved   steps  2 edits 1  25s
+exam-count-words       SOLVED agent:solved   steps  2 edits 1  23s
+exam-add-median        SOLVED agent:solved   steps  2 edits 1  30s
+exam-add-deposit       SOLVED agent:solved   steps  2 edits 1  25s
+exam-add-api-delete    no     agent:stopped  steps 15 edits 0  442s
+exam-add-greeting      SOLVED agent:solved   steps  4 edits 2  40s
+exam-add-full-name     SOLVED agent:solved   steps  2 edits 2  34s
+exam-add-api-post      SOLVED agent:solved   steps  2 edits 1  31s
+exam-add-age-check     SOLVED agent:solved   steps  2 edits 1  20s
+exam-add-fahrenheit    SOLVED agent:solved   steps  1 edits 1  17s
+exam-running-total     SOLVED agent:solved   steps  2 edits 1  20s
+exam-api-sorted        SOLVED agent:solved   steps  2 edits 1  28s
+exam-shared-default    SOLVED agent:solved   steps  8 edits 5  131s
+qwen-7b-v8-exam: solved 18/20; average 74s per project

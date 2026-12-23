@@ -366,7 +366,7 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
     - 9 of 12 made all the tests pass, but only **8 of 12 are right**. Every fix was compared with the original code. The wrong one, in python-slugify, makes text given as bytes always raise an error, and no test of that project notices.
     - The fixes took 19 to 345 seconds. The 3 misses took 12, 13 and 112 minutes.
   - Limits: every bug is a small one-line mistake, the kind gap filling suits best. The projects are well known, so the model may remember parts of them. Bugs that need several lines, or new features, are not measured on large projects.
-  - After these changes the 40 small projects score 40/40 (v7: 39), about 30 s each (`agent-qwen-7b-v8.json`). They were used for tuning, so this only shows that nothing got worse. The exam was not run again.
+  - After these changes the 40 small projects score 40/40 (v7: 39), about 30 s each (`agent-qwen-7b-v8.json`). They were used for tuning, so this only shows that nothing got worse. The 20-project exam then scored 18/20 (`agent-qwen-7b-v8-exam.json`; v7: 19): `exam-pop-empty` was solved before and is missed now, and `exam-add-api-delete` is still missed. One project is too small a change to prove krama got worse, but the exam shows no gain on small projects.
   - Fixed afterwards: a crash when none of a suspect's lines had run, and no time limit (now 20 minutes for a large project). The parse bug that crashed krama now ends after 14 minutes without a crash, but is still not solved.
   - Also: a change that makes a large project worse is undone, files are put back when nothing helped, and Windows line endings are kept.
 
