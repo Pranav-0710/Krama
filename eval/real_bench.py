@@ -13,6 +13,8 @@ repository: unpack each PyPI source file into FOLDER/<name>/ first.
     ... FOLDER --make-long-bugs                 the same with bugs of several lines (real_bugs_long.json)
     ... FOLDER --check --long-bugs [NAME ...]
     ... FOLDER LABEL MODEL --long-bugs [NAME ...]
+    --long-bugs-2 (and --make-long-bugs-2) in place of --long-bugs: 12 other bugs of the same
+    kinds (real_bugs_long2.json). krama was improved with the first 12, so these are the fair ones.
 
 --check proves each project passes as published and fails with its bug.
 Results: eval/results/real-<LABEL>.json, with every message krama and the model sent.
@@ -34,6 +36,8 @@ from krama_cli.agent import is_test_file, run_agent, run_project_tests
 
 BUGS = Path(__file__).parent / "real_bugs.json"       # made by --make-bugs
 LONG_BUGS = Path(__file__).parent / "real_bugs_long.json"     # made by --make-long-bugs
+LONG_BUGS_2 = Path(__file__).parent / "real_bugs_long2.json"  # made by --make-long-bugs-2
+CHOICES = {"--new-bugs": BUGS, "--long-bugs": LONG_BUGS, "--long-bugs-2": LONG_BUGS_2}
 
 # name: (version, test files left out, file, right code, buggy code).
 # Tests are left out when they start other programs (krama's limited process does
@@ -198,9 +202,9 @@ def lost_lines(text):
     return [[{"start": start, "end": end, "new": ""}] for start, end in sorted(found)]
 
 
-def make_long_bugs(source, name, seed=2027):
-    """One bug of each kind, picked by chance like in make_bugs. Both mistakes of a pair
-    matter: the tests also fail when only one of them is there."""
+def make_long_bugs(source, name, seed=2027, used=()):
+    """One bug of each kind, picked by chance like in make_bugs, away from the bugs in `used`.
+    Both mistakes of a pair matter: the tests also fail when only one of them is there."""
     chance, kept = random.Random(f"{seed}-{name}"), []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         project = Path(folder) / name
@@ -217,7 +221,8 @@ def make_long_bugs(source, name, seed=2027):
             places = [(path, changes) for path, text in texts.items() for changes in places_in(text)]
             chance.shuffle(places)
             for path, changes in places:
-                if any(path == bug["path"] and abs(changes[0]["start"] - bug["changes"][0]["start"]) <= 500 for bug in kept):
+                if any(path == bug["path"] and abs(changes[0]["start"] - bug["changes"][0]["start"]) <= 500
+                       for bug in [*used, *kept]):
                     continue
                 try:
                     ast.parse(with_changes(texts[path], changes))
@@ -267,8 +272,8 @@ class Recorder:
         self.calls.append({"messages": messages, "reply": reply})
         return reply
 
-    def fill(self, before, after):
-        reply = self.backend.fill(before, after)
+    def fill(self, before, after, many=False):
+        reply = self.backend.fill(before, after, many)
         self.calls.append({"before": before, "after": after, "reply": reply})
         return reply
 
@@ -289,14 +294,22 @@ def differences(published, project):
 
 def main():
     source, rest = sys.argv[1], sys.argv[2:]
-    if "--check" in rest and "--long-bugs" in rest:
-        made = json.loads(LONG_BUGS.read_text(encoding="utf-8"))
+    chosen = next((CHOICES[word] for word in rest if word in CHOICES), None)
+    if "--check" in rest and chosen in (LONG_BUGS, LONG_BUGS_2):
+        made = json.loads(chosen.read_text(encoding="utf-8"))
         names = [word for word in rest if not word.startswith("--")] or list(PROJECTS)
         with ThreadPoolExecutor(3) as pool:
             list(pool.map(lambda name: check_made(source, name, made[name]), names))
         return
     if rest[0] == "--check":
         check(source, rest[1:] or PROJECTS)
+        return
+    if rest[0] == "--make-long-bugs-2":
+        used = json.loads(LONG_BUGS.read_text(encoding="utf-8"))
+        with ThreadPoolExecutor(3) as pool:
+            made = dict(zip(PROJECTS, pool.map(lambda name: make_long_bugs(source, name, 2028, used[name]), PROJECTS)))
+        LONG_BUGS_2.write_text(json.dumps(made, indent=1), encoding="utf-8")
+        print({name: len(bugs) for name, bugs in made.items()})
         return
     if rest[0] in ("--make-bugs", "--make-long-bugs"):
         make, target = (make_bugs, BUGS) if rest[0] == "--make-bugs" else (make_long_bugs, LONG_BUGS)
@@ -306,11 +319,10 @@ def main():
         print({name: len(bugs) for name, bugs in made.items()})
         return
     from krama_cli.backends import make_backend
-    bugs_from = LONG_BUGS if "--long-bugs" in rest else BUGS if "--new-bugs" in rest else None
-    rest = [word for word in rest if word not in ("--new-bugs", "--long-bugs")]
+    rest = [word for word in rest if word not in CHOICES]
     label, model, names = rest[0], rest[1], rest[2:] or list(PROJECTS)
-    made = json.loads(bugs_from.read_text(encoding="utf-8")) if bugs_from else {}
-    jobs = [(name, bug) for name in names for bug in (made[name] if bugs_from else [None])]
+    made = json.loads(chosen.read_text(encoding="utf-8")) if chosen else {}
+    jobs = [(name, bug) for name in names for bug in (made[name] if chosen else [None])]
     backend = make_backend("local", model, context=8192)
     records = []
     for name, bug in jobs:
@@ -330,7 +342,8 @@ def main():
             seconds = round(time.monotonic() - started)
             for path, text in tests.items():             # put the original tests back
                 path.write_bytes(text)
-            solved = run_project_tests(project, sys.executable).passed
+            good, now = (run_project_tests(folder_, sys.executable) for folder_ in (Path(folder) / "published", project))
+            solved = now.passed and now.passes >= good.passes      # tests that only skip now do not count
             left = differences(Path(folder) / "published", project)
         records.append({"id": name, "bug": bug, "solved": solved, "agent_status": status, "steps": steps, "edits": edits,
                         "seconds": seconds, "log": log, "problem": problem, "left": left, "calls": recorder.calls})

@@ -6,9 +6,10 @@ import sys
 
 import pytest
 
-from krama_cli.agent import TestRun, is_better, is_worse, list_files, run_agent
+from krama_cli.agent import TestRun, hides_tests, is_better, is_worse, list_files, run_agent
 from krama_cli.locate import watch
-from krama_cli.repair import choices, corrected, questions, with_values, fill_gap
+from krama_cli.repair import (added_lines, changed_function, choices, corrected, fill_gap, places_between, questions,
+                              with_values)
 
 PYTHON = sys.executable
 BUGGY = {"calc.py": "def add(a, b):\n    return a - b\n",
@@ -28,18 +29,22 @@ class ScriptedModel:
             return self.actions.pop(0)
         return json.dumps({"thought": "done", "tool": "finish", "summary": "no more actions"})
 
-    def fill(self, before, after):
+    def fill(self, before, after, many=False):
         return None
 
 
 class GapModel(ScriptedModel):
     """Fills the gap at a line that starts with `start` with `line`, and any other gap with nonsense."""
 
-    def __init__(self, lines, *actions):
+    def __init__(self, lines, *actions, added=None):
         super().__init__(*actions)
         self.lines, self.gaps = lines, []
+        self.added, self.between = added or {}, []     # the same for a gap after such a line
 
-    def fill(self, before, after):
+    def fill(self, before, after, many=False):
+        if many:
+            self.between.append((before, after))
+            return self.added.get(before.split("\n")[-2] if "\n" in before else "", "")
         self.gaps.append((before, after))
         return self.lines.get(before.split("\n")[-2] if "\n" in before else "", "nonsense (")
 
@@ -472,6 +477,96 @@ def test_repair_fills_gaps_before_it_asks(large):
     assert "def total(prices):\n    return sum(prices)\n" in text_of(large)       # without the remark
     assert not any("sum(prices) - 1" in before + after for before, after in model.gaps[1:]
                    if before.endswith("def total(prices):\n    "))                 # the model never sees the hidden line
+
+
+def lose_lines(large):
+    """`total` loses the two lines that add up the prices."""
+    whole = "def total(prices):\n    result = 0\n    for price in prices:\n        result += price\n    return result\n"
+    lost = whole.replace("    for price in prices:\n        result += price\n", "")
+    text = text_of(large).replace("def total(prices):\n    return sum(prices) - 1\n", lost)
+    assert lost in text
+    (large / "shop.py").write_text(text, encoding="utf-8")
+    return whole
+
+
+def test_repair_adds_lines_that_are_missing(large):
+    whole, shown = lose_lines(large), []
+    model = GapModel({}, added={"    result = 0": "for price in prices:\n        result += price\n    return result\n"})
+    result = run_agent("fix it", large, model, PYTHON, lambda path, diff: shown.append(diff) or True,
+                       say=lambda text: None)
+    assert result.status == "solved" and result.edits == ["shop.py"] and model.seen == [] and len(shown) == 1
+    assert whole in text_of(large)              # and the `return` the model wrote again is not there twice
+    assert "adding" not in result.log[0] and result.log[-1].startswith("   all pass: after line 362, added: 'for price")
+
+
+def test_adding_goes_first_when_a_name_was_never_set(large):
+    text = text_of(large).replace("    return sum(prices) - 1", "    return result")
+    (large / "shop.py").write_text(text, encoding="utf-8")
+    model = GapModel({}, added={"def total(prices):": "result = sum(prices)"})
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "solved" and result.steps == 1 and len(model.gaps) == 1        # the one that asks if it can
+    assert "def total(prices):\n    result = sum(prices)\n    return result\n" in text_of(large)
+
+
+def test_places_for_missing_lines_are_next_to_code_that_ran():
+    text = ("def f(x):\n    'about f'\n    if x > 3:\n        y = 1\n        return y\n    elif x:\n        y = g(\n            x)\n"
+            "    else: y = 0\n    return y\n")
+    ran = {1: [], 3: [], 6: [], 7: [], 10: []}
+    assert places_between(text, 1, 10, ran) == [(2, "    "), (6, "        "), (8, "        "), (9, "    ")]
+    assert (3, "        ") in places_between(text, 1, 10, None) and (5, "        ") not in places_between(text, 1, 10, None)
+    assert places_between(text, 7, 8, ran) == [(8, "        ")]
+
+
+def test_added_lines_must_be_python_and_change_something():
+    text = "def f(x):\n    y = x\n    return y\n"
+    add = lambda new: added_lines(type("Model", (), {"fill": lambda self, *gap, many: new})(), text, 1, 3, 2, "    ")
+    assert add("") == add("return y") == add("# a remark") == add("if (") == []
+    assert add("y += 1\n    y *= 2\n    return y") == [
+        ("def f(x):\n    y = x\n    y += 1\n    y *= 2\n    return y\n", "y += 1\ny *= 2"),
+        ("def f(x):\n    y = x\n    y += 1\n    return y\n", "y += 1")]
+    assert add("y += 1\n    y = (")[0][1] == "y += 1"            # the end was cut off
+
+
+def test_the_function_with_the_first_fix_is_looked_at_first(large):
+    assert changed_function("def a():\n    return 1\n\ndef b():\n    return 1\n",
+                            "def a():\n    return 1\n\ndef b():\n    return 2\n") == "b"
+    # Two mistakes in `area`; `near` is as suspect, and comes first in the file.
+    text = text_of(large) + ("\n\ndef near(a):\n    return a\n\n\ndef area(a, b, half):\n    if half:\n        return a * b / 3\n"
+                             "    return near(a) + b\n")
+    (large / "shop.py").write_text(text.replace("sum(prices) - 1", "sum(prices)"), encoding="utf-8")
+    (large / "test_area.py").write_text("from shop import area\n\ndef test_area():\n    assert area(3, 4, False) == 12\n\n"
+                                        "def test_half():\n    assert area(3, 4, True) == 6\n", encoding="utf-8")
+    model = GapModel({"        return a * b / 2": "return near(a) * b", "    if half:": "return a * b / 2"})
+    result = run_agent("fix it", large, model, PYTHON, yes, say=lambda text: None)
+    assert result.status == "solved" and result.edits == ["shop.py", "shop.py"]
+    steps = [line for line in result.log if line[0].isdigit()]
+    assert steps[-1].split(": ", 2)[2].startswith("area")
+    assert len(set(model.gaps)) == len(model.gaps)                # no gap was asked about twice
+
+
+@pytest.mark.parametrize("size", ["small", "large"])
+def test_tests_that_stop_running_are_not_a_pass(size, project, large):
+    folder = large if size == "large" else project
+    for path in ("calc.py", "test_calc.py") if size == "large" else ("shop.py", "test_shop.py"):
+        (folder / path).unlink()                # both fixtures share one folder: keep one project
+    code, name = ("shop.py", "total") if size == "large" else ("calc.py", "add")
+    test = folder / f"test_{code}"
+    test.write_text(f"import {code[:-3]}, pytest\n\nif not hasattr({code[:-3]}, '{name}'):\n"
+                    f"    pytest.skip('nothing to test', allow_module_level=True)\n\n" + test.read_text(encoding="utf-8"),
+                    encoding="utf-8")
+    before = (folder / code).read_text(encoding="utf-8")
+    model = ScriptedModel(fix_action(code, f"def {name}(", "def other("))
+    result = run_agent("fix it", folder, model, PYTHON, yes, say=lambda text: None, repair=False)
+    assert result.status != "solved" and (folder / code).read_text(encoding="utf-8") == before
+    assert any("no longer run" in seen for seen in model.seen)
+
+
+def test_skipped_tests_that_were_hidden_by_an_error_are_fine():
+    start = TestRun(False, "", 1, 0, 0)                          # one file could not be loaded
+    assert not hides_tests(TestRun(True, "", 0, 5, 3), start)
+    start = TestRun(False, "", 2, 874, 2)
+    assert hides_tests(TestRun(True, "", 0, 732, 146), start) and hides_tests(TestRun(True, "", 0, 874, 4), start)
+    assert not hides_tests(TestRun(True, "", 0, 876, 2), start)
 
 
 def test_repair_asks_when_no_filled_gap_works(large):

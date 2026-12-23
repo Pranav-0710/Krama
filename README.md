@@ -374,7 +374,15 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
   - First run, on the laptop (`real-qwen-7b-long-v1.json`): **2 of 12**, both compared with the published code and right. Two mistakes: 1 of 6. Lost lines: 1 of 6. On one-line bugs it was 8 of 12. The first bug and most of the second ran on battery.
   - Why it missed 10: gap filling writes a line anew but never adds one; with two mistakes it often fixed one and did not reach the other, or no test got better until both were fixed. 5 of the 10 ran into the 20-minute limit.
   - Found on the way: a wrong fix made 142 tests skip, and pytest calls that a pass. A second check put the file back, but only large projects have that check.
-  - `kaggle/bench.py` runs the same test on Kaggle's GPUs, to try ideas without using the laptop. Not run yet.
+  - `kaggle/bench.py` runs the same test on Kaggle's GPUs, to try ideas without using the laptop. The same code there (`real-cloud-long-v1.json`): **5 of 12** in 29 minutes, against about 3 hours. Two mistakes: 4 of 6. Lost lines: 1 of 6.
+    - All 5 are right: 2 are the published code again, 1 is the same sum written differently, and the 2 in humanize gave the published answer in 218,400 tries.
+    - Most bugs went 3 to 5 times faster, and no miss ran into the 20-minute limit any more: all 7 used up their 15 steps. So a faster computer helps with two mistakes, but lost lines need a new method.
+    - Compare cloud scores only with cloud scores. The laptop's 2 of 12 is what a user gets.
+  - Built because of these results, **not scored yet**:
+    - `krama fix` also adds missing lines: it opens a gap between two lines that the failing test ran, and the model writes up to four lines there. The tests decide, as before.
+    - After a fix that helped only some tests, it looks in the same function first.
+    - A change that makes tests skip no longer counts as a pass, in small projects too.
+    - krama was improved with these 12 bugs, so the fair score comes from 12 others, picked by chance in the same way (`--long-bugs-2`, `eval/real_bugs_long2.json`).
 
 ## Not yet verified
 

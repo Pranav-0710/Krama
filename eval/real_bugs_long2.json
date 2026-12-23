@@ -1,0 +1,176 @@
+{
+ "python-slugify": [
+  {
+   "kind": "two mistakes",
+   "path": "slugify/__main__.py",
+   "changes": [
+    {
+     "start": 643,
+     "end": 647,
+     "new": "False"
+    },
+    {
+     "start": 2030,
+     "end": 2034,
+     "new": "False"
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "slugify/slugify.py",
+   "changes": [
+    {
+     "start": 5391,
+     "end": 5484,
+     "new": ""
+    }
+   ]
+  }
+ ],
+ "itsdangerous": [
+  {
+   "kind": "two mistakes",
+   "path": "src/itsdangerous/signer.py",
+   "changes": [
+    {
+     "start": 5905,
+     "end": 5909,
+     "new": " is not "
+    },
+    {
+     "start": 6185,
+     "end": 6189,
+     "new": " is not "
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "src/itsdangerous/url_safe.py",
+   "changes": [
+    {
+     "start": 1861,
+     "end": 1924,
+     "new": ""
+    }
+   ]
+  }
+ ],
+ "python-dotenv": [
+  {
+   "kind": "two mistakes",
+   "path": "src/dotenv/main.py",
+   "changes": [
+    {
+     "start": 10582,
+     "end": 10586,
+     "new": "False"
+    },
+    {
+     "start": 10753,
+     "end": 10757,
+     "new": ""
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "src/dotenv/main.py",
+   "changes": [
+    {
+     "start": 9935,
+     "end": 10132,
+     "new": ""
+    }
+   ]
+  }
+ ],
+ "humanize": [
+  {
+   "kind": "two mistakes",
+   "path": "src/humanize/time.py",
+   "changes": [
+    {
+     "start": 19601,
+     "end": 19602,
+     "new": "2"
+    },
+    {
+     "start": 20305,
+     "end": 20306,
+     "new": "2"
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "src/humanize/number.py",
+   "changes": [
+    {
+     "start": 7559,
+     "end": 7604,
+     "new": ""
+    }
+   ]
+  }
+ ],
+ "cachetools": [
+  {
+   "kind": "two mistakes",
+   "path": "src/cachetools/_cachedmethod.py",
+   "changes": [
+    {
+     "start": 4290,
+     "end": 4295,
+     "new": " or "
+    },
+    {
+     "start": 4473,
+     "end": 4481,
+     "new": " is "
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "src/cachetools/__init__.py",
+   "changes": [
+    {
+     "start": 8735,
+     "end": 8842,
+     "new": ""
+    }
+   ]
+  }
+ ],
+ "parse": [
+  {
+   "kind": "two mistakes",
+   "path": "parse/__init__.py",
+   "changes": [
+    {
+     "start": 23869,
+     "end": 23873,
+     "new": " not in "
+    },
+    {
+     "start": 25162,
+     "end": 25163,
+     "new": "8"
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "parse/__init__.py",
+   "changes": [
+    {
+     "start": 29669,
+     "end": 29723,
+     "new": ""
+    }
+   ]
+  }
+ ]
+}

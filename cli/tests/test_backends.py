@@ -119,4 +119,7 @@ def test_the_engine_fills_a_gap_only_with_models_that_learnt_it(monkeypatch):
     assert engine("other-model.gguf").fill("a\n", "\nb") is None and sent == []
     assert engine("qwen2.5-coder-7b.gguf").fill("a\n", "\nb") == "x = 1"
     path, body = sent[0]
+    assert body["stop"] == ["\n"]
+    engine("qwen2.5-coder-7b.gguf").fill("a\n", "\nb", many=True)
+    assert sent[1][1]["stop"] == ["\n\n"] and sent[1][1]["n_predict"] > body["n_predict"]
     assert path == "/completion" and body["prompt"] == "<|fim_prefix|>a\n<|fim_suffix|>\nb<|fim_middle|>"

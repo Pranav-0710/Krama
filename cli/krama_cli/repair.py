@@ -8,7 +8,8 @@ file again and again. So here krama chooses the steps:
     3. krama hides one of those lines at a time and lets the model fill the gap, as if
        it wrote the code itself. A small model is much better at this than at saying
        which line is wrong: the tests decide that.
-       If no filled gap works, krama shows the model the test and one suspect with
+       A line can also be missing, so krama opens a gap between two lines, too, and lets
+       the model add up to four. If no gap works, krama shows the model the test and one suspect with
        those values (short functions of the same file go together), and asks for up to
        three small fixes. The model can only choose lines that ran.
     4. krama tries each fix on a copy of the project and runs the tests there.
@@ -24,7 +25,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from krama_cli.locate import find_clues, lines_run, watch
+from krama_cli.locate import find_clues, function_at, functions_in, lines_run, watch
 
 SHORT_ENOUGH = 60        # suspects of one file go in one question while they have at most this many lines
 LONGEST_PART = 100       # a longer function is asked about in parts
@@ -33,6 +34,7 @@ SECOND_ROUND = 3         # questions about the likeliest code again
 OUTPUT_LINES = 25        # of how the test fails
 MOST_FIXES = 3           # fixes per question
 LINES_AROUND = 60        # of a long function, shown on each side of a gap
+MOST_ADDED = 4           # lines in one gap between two lines
 
 SYSTEM = """You are Krama, a careful Python programmer. A project has a bug: a test fails. You see the test, how it fails, and some of the code it runs.
 Lines marked > ran in this test. After `# <-` are the values on that line while it ran (`;` separates different times).
@@ -185,18 +187,90 @@ def fill_gap(backend, text, first, last, number):
     def with_line(line):
         return "\n".join(lines[:number - 1] + [indent + line.strip()] + lines[number:])
 
-    def meaning(code):
-        try:
-            return ast.dump(ast.parse(code))
-        except (SyntaxError, ValueError):
-            return None
-
     meant = meaning(with_line(new))
     if meant is None or meant == meaning(text):
         return None
     if "#" in new and meaning(with_line(new.split("  #")[0])) == meant:
         new = new.split("  #")[0]                 # leave out a remark the model added
     return with_line(new), new.strip()
+
+
+def meaning(code):
+    """The code without its layout and remarks, to see if two versions are the same. None: not Python."""
+    try:
+        return ast.dump(ast.parse(code))
+    except (SyntaxError, ValueError):
+        return None
+
+
+def places_between(text, first, last, values):
+    """[(line number, indent)]: where a line could be missing in lines `first` to `last`. The new
+    code goes after that line. Only next to statements that ran: `values` is as in choices()."""
+    lines = text.splitlines()
+    ran = lines_run(text, set(values)) if values else set(range(1, len(lines) + 1))
+    found = set()
+    for node in ast.walk(ast.parse(text)):
+        for name in ("body", "orelse", "finalbody"):
+            block = getattr(node, name, None)
+            if not isinstance(block, list) or not block or isinstance(node, (ast.Module, ast.ClassDef)):
+                continue
+            start = min([block[0].lineno] + [d.lineno for d in getattr(block[0], "decorator_list", [])])
+            head = lines[start - 1][:block[0].col_offset]
+            if head.strip() or lines[start - 1].lstrip().startswith("elif"):
+                continue                                    # `if x: return` on one line; an `elif` is no block
+            for number, statement in enumerate(block):
+                if statement.lineno not in ran:
+                    continue
+                docstring = isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant)
+                if number or not docstring:
+                    found.add((block[number - 1].end_lineno if number else start - 1, head))
+                if not isinstance(statement, (ast.Return, ast.Raise, ast.Continue, ast.Break)):
+                    found.add((statement.end_lineno, head))
+    return sorted((at, indent) for at, indent in found if first <= at <= last)
+
+
+def added_lines(backend, text, first, last, at, indent):
+    """[(the new text, the added code)]: what the model would write after line `at`. The longest
+    piece that is Python comes first, then its shortest start."""
+    lines = text.split("\n")
+    before = lines[max(first, at + 1 - LINES_AROUND) - 1:at] + [indent]
+    after = lines[at:min(last, at + LINES_AROUND)]
+    new = backend.fill("\n".join(before), "\n" + "\n".join(after) + "\n", many=True)
+    if not new or not new.strip():
+        return []
+    new = [line for line in (indent + new.lstrip(" ")).split("\n") if line.strip()][:MOST_ADDED]
+    following = [line.strip() for line in lines[at:] if line.strip()][:len(new)]
+    while following and new and [line.strip() for line in new[-len(following):]] != following:
+        following.pop()                                     # the model went on with the code that is there already
+    if following:
+        new = new[:-len(following)]
+    was, found = meaning(text), []
+    for size in range(len(new), 0, -1):
+        changed = "\n".join(lines[:at] + new[:size] + lines[at:])
+        if meaning(changed) not in (None, was):
+            found.append((changed, "\n".join(line[len(indent):] for line in new[:size])))
+    return found[:1] + found[1:][-1:]
+
+
+def changed_function(before, after):
+    """The name of the function where `after` first differs from `before`, or None."""
+    old, new = before.splitlines(), after.splitlines()
+    line = next((n for n, (a, b) in enumerate(zip(old, new), 1) if a != b), min(len(old), len(new)) + 1)
+    found = function_at(functions_in(after), min(line, len(new)))
+    return found and found[2]
+
+
+class Remembering:
+    """A backend that is not asked the same gap twice: after a first fix, most of the code is the same."""
+
+    def __init__(self, backend):
+        self.backend, self.replies = backend, {}
+
+    def fill(self, before, after, many=False):
+        key = (before, after, many)
+        if key not in self.replies:
+            self.replies[key] = self.backend.fill(before, after, many)
+        return self.replies[key]
 
 
 def whole_function(ranked, path, part):
@@ -214,7 +288,9 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
     asked = 0
     refused = set()          # versions of a file the user said no to
     can_fill = backend.fill("def add(a, b):\n    ", "\n") is not None
-    filled = {}              # (path, text, line) -> what fill_gap gave
+    gaps = Remembering(backend)
+    mended = []              # (path, function name) of the fixes that helped, the last one first
+
     def is_late():
         return time.monotonic() > deadline
 
@@ -230,6 +306,8 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
             # Only what this test runs can make it fail.
             ranked = [(score, path, part) for score, path, part in ranked
                       if any(part[0] <= line <= part[1] for line in clues.values.get(path, {}))]
+        # After a fix that helped some tests, the next mistake is often close to it.
+        ranked.sort(key=lambda suspect: (suspect[1], suspect[2][2]) not in mended)
         todo = questions(ranked)[:FIRST_ROUND]
         before, best = tools.last_tests, None
         seen = set()         # versions tested already
@@ -244,7 +322,7 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
                 log.append(f"   the test still fails: {shown}")
                 question.tried.append(f"- {shown}: {error_lines(tests.output, 2)[:300]}")
                 return False
-            tests = run_project_tests(tools.project, tools.python, change)
+            tests = tools.test_all(change)
             log.append(f"   {'all pass' if tests.passed else f'{tests.failures} fail'}: {shown}")
             if tests.passed:
                 tools.replace_file(question.path, after)
@@ -258,42 +336,66 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
                 best = (tests, question.path, after)
             return False
 
-        for question in todo if can_fill else []:
-            if asked == most_questions or is_late():
-                break
-            asked += 1
-            names = ", ".join(name for _, _, name in question.parts)
-            tools.say(f"  step {asked}: rewriting {names} in {question.path}, one line at a time")
-            log.append(f"{asked}: fill gaps {question.path}: {names}")
-            text = (tools.project / question.path).read_text(encoding="utf-8", errors="replace")
-            values = clues.values.get(question.path) if clues.values else None
+        def rewritten(question, text, values):
+            """(new text, what changed) for each line of the question's code, written anew."""
             for part in question.parts:
                 for number in choices(text, [part], values):
-                    if is_late():
-                        break
-                    where = (question.path, text, number)
-                    if where not in filled:
-                        try:
-                            filled[where] = fill_gap(backend, text, *whole_function(ranked, question.path, part), number)
-                        except PromptTooLong:
-                            filled[where] = None
-                    if filled[where] is None:
+                    try:
+                        found = fill_gap(gaps, text, *whole_function(ranked, question.path, part), number)
+                    except PromptTooLong:
                         continue
-                    after, new = filled[where]
-                    shown = f"line {number}: {text.splitlines()[number - 1].strip()!r} -> {new!r}"
-                    if (question.path, after) not in seen | refused and works(question, after, shown):
-                        return asked
+                    if found:
+                        yield found[0], f"line {number}: {text.splitlines()[number - 1].strip()!r} -> {found[1]!r}"
+
+        def with_more_lines(question, text, values):
+            """(new text, what changed) for each place in the question's code where a line could be missing."""
+            for part in question.parts:
+                for at, indent in places_between(text, part[0], part[1], values):
+                    try:
+                        found = added_lines(gaps, text, *whole_function(ranked, question.path, part), at, indent)
+                    except PromptTooLong:
+                        continue
+                    for after, new in found:
+                        yield after, f"after line {at}, added: {new!r}"
+
+        def try_gaps(question, versions):
+            """True if one of these versions works and the user said yes."""
+            text = (tools.project / question.path).read_text(encoding="utf-8", errors="replace")
+            for after, shown in versions(question, text, clues.values.get(question.path) if clues.values else None):
+                if (question.path, after) not in seen | refused and works(question, after, shown):
+                    return True
+                if is_late():
+                    break
             # The questions list only what the model itself chose to change: all these
             # filled gaps would make them long, and slow.
             question.tried.clear()
+            return False
+
+        def start_step(question, doing, short):
+            nonlocal asked
+            asked += 1
+            names = ", ".join(name for _, _, name in question.parts)
+            tools.say(f"  step {asked}: {doing} {names} in {question.path}")
+            log.append(f"{asked}: {short} {question.path}: {names}")
+
+        # A lost line often leaves a name that was never set. Then adding goes first.
+        ways = [("rewriting, one line at a time:", "fill gaps", rewritten),
+                ("adding lines to", "add lines", with_more_lines)]
+        if re.search(r"^E\s+(NameError|UnboundLocalError)\b", clues.output, re.M):
+            ways.reverse()
+        # The likeliest code gets both ways at once, the rest only the first: the time is limited.
+        for question in todo if can_fill else []:
+            for doing, short, versions in ways if question is todo[0] else ways[:1]:
+                if asked == most_questions or is_late():
+                    break
+                start_step(question, doing, short)
+                if try_gaps(question, versions):
+                    return asked
 
         for question in todo + todo[:SECOND_ROUND] if best is None else []:
             if asked == most_questions or is_late():
                 break
-            asked += 1
-            names = ", ".join(name for _, _, name in question.parts)
-            tools.say(f"  step {asked}: looking at {names} in {question.path}")
-            log.append(f"{asked}: repair {question.path}: {names}")
+            start_step(question, "looking at", "repair")
             text = (tools.project / question.path).read_text(encoding="utf-8", errors="replace")
             try:
                 fixes = ask_for_fixes(backend, task, clues, text, question)
@@ -319,9 +421,17 @@ def repair(task, tools, backend, log, most_questions, deadline=float("inf")):
                     continue
                 if works(question, after, shown):
                     return asked
+        for question in todo[1:] if can_fill and best is None else []:
+            if asked == most_questions or is_late():
+                break
+            start_step(question, *ways[1][:2])
+            if try_gaps(question, ways[1][2]):
+                return asked
         if best is None:
             break
         # No fix makes everything pass, but one helps: there may be a second bug.
+        text = (tools.project / best[1]).read_text(encoding="utf-8", errors="replace")
+        mended.insert(0, (best[1], changed_function(text, best[2])))
         tools.replace_file(*best[1:])
         if not is_better(tools.last_tests, before):
             break

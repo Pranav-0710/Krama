@@ -5,7 +5,7 @@ In a NEW private notebook with Accelerator = GPU T4 x2 and Internet = On, run ON
     LABEL = "cloud-long-v1"; BUGS = "--long-bugs"
     exec(open("/tmp/krama/kaggle/bench.py").read())
 Use Save Version > Save & Run All: Kaggle then runs it alone, and your computer can be off.
-BUGS is "--long-bugs", "--new-bugs" or "" (the first six bugs).
+BUGS is "--long-bugs", "--long-bugs-2" (12 others), "--new-bugs" or "" (the first six bugs).
 
 Nothing comes from your computer: the code comes from GitHub, the engine from llama.cpp's
 releases, the model from Hugging Face and the six projects from PyPI. Every download is
@@ -100,7 +100,7 @@ def main():
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *PACKAGES], check=True)
     get_projects()
     # First: do the projects behave here as on the laptop? Without that, a score means nothing.
-    checked = subprocess.run(bench("--check", *([BUGS] if BUGS == "--long-bugs" else [])), cwd=REPO, text=True,
+    checked = subprocess.run(bench("--check", *([BUGS] if BUGS.startswith("--long-bugs") else [])), cwd=REPO, text=True,
                              env={**os.environ, "PYTHONPATH": str(REPO / "cli")}, stdout=subprocess.PIPE, check=True).stdout
     print(checked, flush=True)
     if "PROBLEM" in checked:

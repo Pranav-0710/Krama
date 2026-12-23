@@ -132,6 +132,7 @@ class TestRun:
     output: str
     failures: int = 0        # how many tests failed or had errors
     passes: int = 0
+    skips: int = 0
 
 
 def is_worse(tests, before):
@@ -142,6 +143,15 @@ def is_worse(tests, before):
 def is_better(tests, before):
     return tests.passed or (not is_worse(tests, before)
                             and (tests.failures < before.failures or tests.passes > before.passes))
+
+
+def hides_tests(tests, at_start):
+    """Nothing failed, but only because a change made tests skip that ran before (a wrong
+    path, for example: "skip if this file is missing"). pytest calls that a pass."""
+    if tests.failures or not (tests.passed or tests.skips) or not at_start or not at_start.failures:
+        return False
+    return tests.passes < at_start.passes or (tests.skips > at_start.skips
+                                              and tests.passes < at_start.passes + at_start.failures)
 
 
 def pytest_args(project):
@@ -181,9 +191,11 @@ def run_project_tests(project, python, changes=None, only=None):
     lines = tidy_output(output, folder)
     counts = re.findall(r"(\d+) (?:failed|errors?)\b", lines[-1]) if lines else []
     passes = re.findall(r"(\d+) passed\b", lines[-1]) if lines else []
+    skips = re.findall(r"(\d+) skipped\b", lines[-1]) if lines else []
     if len(lines) > MAX_TEST_LINES and is_large(project):
         lines = first_failures(lines)
-    return TestRun(code == 0, "\n".join(lines[-MAX_TEST_LINES:]), sum(map(int, counts)), sum(map(int, passes)))
+    return TestRun(code == 0, "\n".join(lines[-MAX_TEST_LINES:]), sum(map(int, counts)), sum(map(int, passes)),
+                   sum(map(int, skips)))
 
 
 def first_failures(lines):
@@ -266,8 +278,20 @@ class Tools:
         self.large = is_large(project)
         self.edits = []
         self.last_tests = None
+        self.at_start = None  # the tests before any change
         self.originals = {}  # a changed path -> its bytes at the start (None: krama created it)
         self.failed = {}     # a path -> {a version of the file the tests failed with: how they failed}
+
+    def test_all(self, changes=None):
+        """Run all the tests, with `changes` made on a copy only. Tests that no longer run do not count as passing."""
+        tests = run_project_tests(self.project, self.python, changes)
+        if hides_tests(tests, self.at_start):
+            now = f"{tests.passes} tests pass and {tests.skips} are skipped"
+            tests = TestRun(False, f"{tests.output}\nE   No test fails, but some no longer run: {now}. Before, "
+                                   f"{self.at_start.passes} passed, {self.at_start.failures} failed and "
+                                   f"{self.at_start.skips} were skipped. That is not a fix: the tests must run and pass.",
+                            self.at_start.failures, tests.passes, tests.skips)
+        return tests
 
     def read_file(self, action):
         full = inside(self.project, action.get("path"))
@@ -311,7 +335,7 @@ class Tools:
         self.originals.setdefault(path, full.read_bytes() if existed else None)
         write_text(full, after)
         self.edits.append(path)
-        self.last_tests = run_project_tests(self.project, self.python)
+        self.last_tests = self.test_all()
         if not self.last_tests.passed:
             self.failed.setdefault(path, {})[after] = error_lines(self.last_tests.output)
         if self.large and existed and tests_before and tests_before.failures and is_worse(self.last_tests, tests_before):
@@ -392,7 +416,7 @@ class Tools:
         return self._change(path, "", action.get("new", ""))
 
     def run_tests(self, action):
-        self.last_tests = run_project_tests(self.project, self.python)
+        self.last_tests = self.test_all()
         return ("All tests pass.\n" if self.last_tests.passed else "Tests fail:\n") + self.last_tests.output
 
 
@@ -514,7 +538,7 @@ def ask(backend, messages, keep=12, schema=STEP_SCHEMA):
 def run_agent(task, project, backend, python, approve, say=print, max_steps=15, repair=True):
     """Work on `task` in `project` until the tests pass, Krama stops, or steps run out."""
     tools = Tools(project, python, approve, say)
-    at_start = tools.last_tests = run_project_tests(project, python)
+    at_start = tools.last_tests = tools.at_start = run_project_tests(project, python)
     log = []
     asked = 0
     deadline = time.monotonic() + LARGE_TIME_LIMIT if tools.large else float("inf")

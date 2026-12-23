@@ -75,9 +75,9 @@ class Backend:
     def chat(self, messages, schema=None):
         raise NotImplementedError
 
-    def fill(self, before, after):
-        """The line the model would write between `before` and `after`, or None if this
-        backend or model cannot fill gaps."""
+    def fill(self, before, after, many=False):
+        """The line the model would write between `before` and `after` (with `many`, a few
+        lines), or None if this backend or model cannot fill gaps."""
         return None
 
     @property
@@ -202,14 +202,15 @@ class LlamaServerBackend(Backend):
         self.close()
         raise BackendError(f"The built-in engine did not get ready within {self.START_LIMIT} seconds.\n{self.log_tail()}")
 
-    def fill(self, before, after):
+    def fill(self, before, after, many=False):
         name = os.path.basename(str(self.model_file)).lower()
         if "qwen" not in name and "krama" not in name:
             return None                                   # other models mark a gap differently
         if self.process is None or self.process.poll() is not None:
             self.start()
         reply = self.post("/completion", {"prompt": gap_prompt(before, after), "temperature": 0, "seed": 0,
-                                          "n_predict": 80, "stop": ["\n"], "cache_prompt": True})
+                                          "n_predict": 120 if many else 80,
+                                          "stop": ["\n\n"] if many else ["\n"], "cache_prompt": True})
         try:
             return json.loads(reply)["content"]
         except (ValueError, KeyError, TypeError) as error:
