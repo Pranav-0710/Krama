@@ -1,9 +1,14 @@
-"""Step 6: train Krama (round 3 = pilot, round 4 = more bug kinds and second looks)
+"""Step 6: train Krama (round 3 = pilot, round 4 = more bug kinds and second looks,
+round 5 = round 4's examples in round 3's mix; then the 7B on round 5's data)
 on tutor answers AND agent steps. Runs on Kaggle or Google Colab.
 
 Kaggle: run it in ONE cell (typing long files into the browser breaks them):
     import glob; exec(open(glob.glob("/kaggle/input/**/train_agent.py", recursive=True)[0]).read())
     Settings: Accelerator = GPU T4 x2, Internet = On. Data: the private krama-train dataset.
+    For the 7B, first a test run in an interactive session, with this line above the exec line:
+        PILOT_STEPS = 20
+    Then the real run without it, by Save Version > Save & Run All (it keeps running
+    on Kaggle with the browser closed, up to 12 hours).
 
 Colab: put train.jsonl, the agent file named in AGENT_FILE and this file in the Drive folder
 My Drive/krama-train, choose Runtime > Change runtime type > T4 GPU, then run ONE cell:
@@ -18,7 +23,10 @@ What it does:
     teaches Qwen2.5-Coder-1.5B-Instruct both, with LoRA, as in round 2
     learns only from Krama's own turns: never from questions, tool replies,
         or the mistakes marked "train": false in the trajectories
-    merges and saves the model as krama-coder-1.5b<SUFFIX>, then shows one agent step
+    1.5B: merges and saves the model as krama-coder-1.5b<SUFFIX>
+    7B: trains in 4 bits (QLoRA) and saves only the add-on, krama-lora<SUFFIX>;
+        to_gguf.py merges it on a CPU session
+    then shows one agent step and one tutor answer
 
 Safe to stop and run again: it carries on from the last saved checkpoint (every 50 steps).
 """
@@ -33,23 +41,31 @@ import sys
 from pathlib import Path
 
 # ---------------- settings ----------------
-BASE = "Qwen/Qwen2.5-Coder-1.5B-Instruct"   # Apache 2.0 licence
+SIZE = "7B"            # "1.5B" (rounds 3 to 5) or "7B" (trained on round 5's data)
+BIG = SIZE == "7B"
+BASE = f"Qwen/Qwen2.5-Coder-{SIZE}-Instruct"   # Apache 2.0 licence
 SYSTEM = ("You are Krama, a Python and FastAPI coding assistant for beginners, "
-          "fine-tuned by CoBeDigger from Qwen2.5-Coder-1.5B-Instruct.")   # same as round 2 and the krama tool
+          f"fine-tuned by CoBeDigger from Qwen2.5-Coder-{SIZE}-Instruct.")   # the krama tool sends the same line
 MAX_LENGTH = 4096      # agent steps hold whole files and test output; longer ones are left out, never cut
-EPOCHS = 2
+# The 7B is about 5 times slower to train, and already strong before training: one pass is enough.
+EPOCHS = 1 if BIG else 2
 LEARNING_RATE = 2e-4
 WARMUP_SHARE = 0.03
-BATCH = 2              # long examples: 2 per step, added up 8 times (2 x 8 = 16, as in round 2)
-ACCUMULATE = 8
+BATCH = 1 if BIG else 2       # examples per step, added up ACCUMULATE times: 16 either way, as in round 2
+ACCUMULATE = 16 if BIG else 8
 LORA_RANK = 16
 LORA_ALPHA = 32
 LORA_DROPOUT = 0.05
 HELD_OUT = 60
-SUFFIX = "-r5"
-AGENT_FILE = "agent_train_r5.jsonl"   # r3/r4: agent_train.jsonl; r5: round 4's examples in round 3's mix (data/mix_r5.py)
-# Colab first: Colab also has a /kaggle/input folder, so that folder alone does not mean Kaggle.
-ON_KAGGLE = "COLAB_RELEASE_TAG" not in os.environ and Path("/kaggle/input").exists()
+ROUND = 5              # which data: r3/r4 = agent_train.jsonl; r5 = round 4's examples in round 3's mix (data/mix_r5.py)
+AGENT_FILE = f"agent_train_r{ROUND}.jsonl"
+SUFFIX = f"-7b-r{ROUND}" if BIG else f"-r{ROUND}"   # names: krama-coder-1.5b-r5, krama-lora-7b-r5
+# A short test run first: set PILOT_STEPS = 20 in the notebook cell before exec(...). It trains
+# 20 steps, measures speed and GPU memory, and saves nothing.
+PILOT_STEPS = globals().get("PILOT_STEPS", 0)
+# Colab has a /kaggle/input folder too, and Kaggle's image sets COLAB_RELEASE_TAG,
+# so neither tells them apart. Kaggle alone sets KAGGLE_KERNEL_RUN_TYPE.
+ON_KAGGLE = "KAGGLE_KERNEL_RUN_TYPE" in os.environ
 if ON_KAGGLE:
     INPUT, WORK = Path("/kaggle/input"), Path("/kaggle/working")
 else:   # Google Colab, with Drive mounted at /content/drive
@@ -68,9 +84,17 @@ def find(name):
     return [json.loads(line) for line in open(found[0], encoding="utf-8")]
 
 
+def right_size(text):
+    """The identity answers were written for the 1.5B; the 7B must name itself correctly."""
+    if not BIG:
+        return text
+    return (text.replace("Qwen2.5-Coder-1.5B-Instruct", f"Qwen2.5-Coder-{SIZE}-Instruct")
+                .replace("about 1.5 billion parameters", "about 7 billion parameters"))
+
+
 def conversation(row):
     """Every row as a full chat. Tutor rows get Krama's system line, as the krama tool sends it."""
-    messages = row["messages"]
+    messages = [dict(message, content=right_size(message["content"])) for message in row["messages"]]
     if messages[0]["role"] != "system":
         messages = [{"role": "system", "content": SYSTEM}] + messages
     return messages
@@ -115,7 +139,8 @@ def build_examples(rows, tokenizer):
 
 def main():
     os.environ["CUDA_VISIBLE_DEVICES"] = "0"
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "peft"], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "peft"]
+                   + (["bitsandbytes"] if BIG else []), check=True)
     subprocess.run([sys.executable, "-m", "pip", "uninstall", "-q", "-y", "torchao"], check=True)
 
     import torch
@@ -141,7 +166,16 @@ def main():
     print(f"rows: {len(tutor)} tutor + {len(agent)} agent  too long, left out: {too_long}  "
           f"training: {len(train)}  held out: {len(held_out)}  tokens learnt per epoch: {learnt}")
 
-    model = AutoModelForCausalLM.from_pretrained(BASE, dtype=torch.float16, device_map={"": 0})
+    if BIG:
+        # QLoRA: the 7B's weights are stored in 4 bits (about 5 GB instead of 15), so it fits on
+        # one 15 GB T4. Only the small LoRA add-on is trained, in full precision, as for the 1.5B.
+        from transformers import BitsAndBytesConfig
+        four_bit = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                      bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.float16)
+        model = AutoModelForCausalLM.from_pretrained(BASE, dtype=torch.float16, device_map={"": 0},
+                                                     quantization_config=four_bit)
+    else:
+        model = AutoModelForCausalLM.from_pretrained(BASE, dtype=torch.float16, device_map={"": 0})
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.enable_input_require_grads()
     model = get_peft_model(model, LoraConfig(
@@ -155,12 +189,13 @@ def main():
     model.print_trainable_parameters()
 
     steps = math.ceil(len(train) / (BATCH * ACCUMULATE)) * EPOCHS
-    checkpoints = WORK / f"checkpoints{SUFFIX}"
+    checkpoints = Path("/tmp/pilot") if PILOT_STEPS else WORK / f"checkpoints{SUFFIX}"
     trainer = Trainer(
         model=model,
         args=TrainingArguments(
             output_dir=str(checkpoints),
             num_train_epochs=EPOCHS,
+            max_steps=PILOT_STEPS or -1,
             per_device_train_batch_size=BATCH,
             per_device_eval_batch_size=BATCH,
             gradient_accumulation_steps=ACCUMULATE,
@@ -170,9 +205,9 @@ def main():
             fp16=True,
             train_sampling_strategy="group_by_length",
             logging_steps=10,
-            eval_strategy="steps",
+            eval_strategy="no" if PILOT_STEPS else "steps",
             eval_steps=50,
-            save_strategy="steps",
+            save_strategy="no" if PILOT_STEPS else "steps",
             save_steps=50,
             save_total_limit=2,
             report_to="none",
@@ -181,19 +216,39 @@ def main():
         eval_dataset=held_out,
         data_collator=DataCollatorForSeq2Seq(tokenizer, padding=True, label_pad_token_id=-100),
     )
+    if PILOT_STEPS:
+        import time
+        started = time.time()
+        trainer.train()
+        per_step = (time.time() - started) / PILOT_STEPS
+        losses = [entry["loss"] for entry in trainer.state.log_history if "loss" in entry]
+        trainer.evaluate()   # the held-out check uses memory too
+        print(f"\nPILOT: {per_step:.0f} s per step, so all {steps} steps take about {per_step * steps / 3600:.1f} hours "
+              f"(a Kaggle run may last 12). Most GPU memory used: "
+              f"{torch.cuda.max_memory_allocated() / 1e9:.1f} GB of {torch.cuda.get_device_properties(0).total_memory / 1e9:.1f}. "
+              f"Losses: {[round(loss, 3) for loss in losses]}")
+        return
+
     resume = get_last_checkpoint(str(checkpoints)) if checkpoints.exists() else None
     print(f"steps: {steps}  carrying on from: {resume or 'the start'}")
     trainer.train(resume_from_checkpoint=resume)
 
-    model.save_pretrained(str(WORK / f"krama-lora{SUFFIX}"))
-    model = model.merge_and_unload()
     tokenizer.chat_template = tokenizer.chat_template.replace(QWEN_DEFAULT, SYSTEM)
     if SYSTEM not in tokenizer.chat_template:
         print("WARNING: could not set Krama's default instruction in the chat template.")
-    out_dir = WORK / f"krama-coder-1.5b{SUFFIX}"
-    model.save_pretrained(str(out_dir), safe_serialization=True)
-    tokenizer.save_pretrained(str(out_dir))
-    print(f"saved the finished model to {out_dir}")
+    lora_dir = WORK / f"krama-lora{SUFFIX}"
+    model.save_pretrained(str(lora_dir))
+    tokenizer.save_pretrained(str(lora_dir))
+    if BIG:
+        # A 4-bit model cannot be merged here. to_gguf.py merges the add-on into the full
+        # 7B on a CPU session, which has the memory for it (about 15 GB).
+        print(f"saved the trained add-on to {lora_dir}")
+    else:
+        model = model.merge_and_unload()
+        out_dir = WORK / f"krama-coder-1.5b{SUFFIX}"
+        model.save_pretrained(str(out_dir), safe_serialization=True)
+        tokenizer.save_pretrained(str(out_dir))
+        print(f"saved the finished model to {out_dir}")
 
     # A first agent step (from the training data: this only shows the reply format)
     # and one tutor question, to see both still work. The real test is the exam, back home.

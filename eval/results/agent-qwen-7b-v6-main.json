@@ -1,0 +1,460 @@
+[
+  {
+    "id": "bug-add",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "calc.py"
+    ],
+    "approvals": 1,
+    "seconds": 48,
+    "log": [
+      "1: read_file calc.py",
+      "2: replace_in_file calc.py"
+    ],
+    "notes": [
+      "  step 1: read_file calc.py  (The bug is in the add function in calc.py)",
+      "  step 2: replace_in_file calc.py  (The function should return the sum of a and b)"
+    ]
+  },
+  {
+    "id": "bug-sum-to",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "counting.py"
+    ],
+    "approvals": 1,
+    "seconds": 30,
+    "log": [
+      "1: read_file counting.py",
+      "2: replace_in_file counting.py"
+    ],
+    "notes": [
+      "  step 1: read_file counting.py  (The function sum_to(n) is not implemented correctly. It should return the sum of)",
+      "  step 2: replace_in_file counting.py  (The loop in sum_to(n) goes up to n-1, so it misses the number n. It should go up)"
+    ]
+  },
+  {
+    "id": "bug-adult",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "people.py"
+    ],
+    "approvals": 1,
+    "seconds": 26,
+    "log": [
+      "1: read_file people.py",
+      "2: replace_in_file people.py"
+    ],
+    "notes": [
+      "  step 1: read_file people.py  (Read the code in people.py to understand the function is_adult.)",
+      "  step 2: replace_in_file people.py  (The function is_adult returns False for age 18, which is incorrect. It should re)"
+    ]
+  },
+  {
+    "id": "bug-import",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 1,
+    "edits": [
+      "geometry.py"
+    ],
+    "approvals": 1,
+    "seconds": 20,
+    "log": [
+      "1: replace_in_file geometry.py"
+    ],
+    "notes": [
+      "  step 1: replace_in_file geometry.py  (The error is because 'math' is not imported in geometry.py.)"
+    ]
+  },
+  {
+    "id": "bug-average-empty",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "stats.py"
+    ],
+    "approvals": 1,
+    "seconds": 46,
+    "log": [
+      "1: read_file stats.py",
+      "2: replace_in_file stats.py"
+    ],
+    "notes": [
+      "  step 1: read_file stats.py  (Read the stats.py file to understand the current implementation of the average f)",
+      "  step 2: replace_in_file stats.py  (The average function is crashing because it tries to divide by zero when the inp)"
+    ]
+  },
+  {
+    "id": "bug-reverse",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "text_tools.py"
+    ],
+    "approvals": 1,
+    "seconds": 21,
+    "log": [
+      "1: read_file text_tools.py",
+      "2: replace_in_file text_tools.py"
+    ],
+    "notes": [
+      "  step 1: read_file text_tools.py  (The reverse function is not implemented.)",
+      "  step 2: replace_in_file text_tools.py  (The slicing syntax is incorrect for reversing.)"
+    ]
+  },
+  {
+    "id": "bug-key-typo",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 1,
+    "edits": [
+      "users.py"
+    ],
+    "approvals": 1,
+    "seconds": 34,
+    "log": [
+      "1: replace_in_file users.py"
+    ],
+    "notes": [
+      "  step 1: replace_in_file users.py  (The error is in the 'display_name' function. It's trying to access 'nmae' instea)"
+    ]
+  },
+  {
+    "id": "bug-vowels",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "letters.py"
+    ],
+    "approvals": 1,
+    "seconds": 26,
+    "log": [
+      "1: read_file letters.py",
+      "2: replace_in_file letters.py"
+    ],
+    "notes": [
+      "  step 1: read_file letters.py  (Read the current implementation of count_vowels in letters.py.)",
+      "  step 2: replace_in_file letters.py  (The current implementation only counts lower case vowels. Add upper case vowels )"
+    ]
+  },
+  {
+    "id": "bug-api-path",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "app.py"
+    ],
+    "approvals": 1,
+    "seconds": 47,
+    "log": [
+      "1: read_file app.py",
+      "2: replace_in_file app.py"
+    ],
+    "notes": [
+      "  step 1: read_file app.py  (The FastAPI app is returning a 404 status code instead of 200 for the hello endp)",
+      "  step 2: replace_in_file app.py  (The endpoint is defined as '/helo' instead of '/hello'.)"
+    ]
+  },
+  {
+    "id": "bug-api-201",
+    "solved": false,
+    "agent_status": "stopped",
+    "steps": 15,
+    "edits": [
+      "app.py",
+      "app.py"
+    ],
+    "approvals": 2,
+    "seconds": 629,
+    "log": [
+      "1: read_file app.py",
+      "2: replace_in_file app.py",
+      "3: read_file app.py",
+      "4: replace_in_file app.py",
+      "5: read_file app.py",
+      "6: replace_in_file app.py",
+      "7: read_file app.py",
+      "8: replace_in_file app.py",
+      "9: read_file app.py",
+      "10: replace_in_file app.py",
+      "11: replace_in_file app.py",
+      "12: replace_in_file app.py",
+      "13: replace_in_file app.py",
+      "14: replace_in_file app.py",
+      "15: replace_in_file app.py"
+    ],
+    "notes": [
+      "  step 1: read_file app.py  (The test is expecting a 201 status code, but the app is returning 200.)",
+      "  step 2: replace_in_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 3: read_file app.py  (The test is still expecting a 201 status code, but the app is returning 200.)",
+      "  step 4: replace_in_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 5: read_file app.py  (There is a syntax error in the `create_book` function.)",
+      "  step 6: replace_in_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 7: read_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 8: replace_in_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 9: read_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 10: replace_in_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 11: replace_in_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 12: replace_in_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 13: replace_in_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 14: replace_in_file app.py  (The function `create_book` should return a status code 201.)",
+      "  step 15: replace_in_file app.py  (The function `create_book` should return a status code 201.)"
+    ]
+  },
+  {
+    "id": "bug-mutates-input",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "lists.py"
+    ],
+    "approvals": 1,
+    "seconds": 31,
+    "log": [
+      "1: read_file lists.py",
+      "2: replace_in_file lists.py"
+    ],
+    "notes": [
+      "  step 1: read_file lists.py  (Read the implementation of sorted_copy in lists.py)",
+      "  step 2: replace_in_file lists.py  (The function is modifying the input list. It should create a copy first.)"
+    ]
+  },
+  {
+    "id": "bug-two-files",
+    "solved": false,
+    "agent_status": "stopped",
+    "steps": 15,
+    "edits": [],
+    "approvals": 0,
+    "seconds": 484,
+    "log": [
+      "1: read_file convert.py",
+      "2: read_file report.py",
+      "3: read_file test_report.py",
+      "4: read_file convert.py",
+      "5: read_file report.py",
+      "6: read_file test_report.py",
+      "7: read_file convert.py",
+      "8: read_file report.py",
+      "9: read_file test_report.py",
+      "10: read_file convert.py",
+      "11: read_file report.py",
+      "12: read_file test_report.py",
+      "13: read_file convert.py",
+      "14: read_file report.py",
+      "15: read_file test_report.py"
+    ],
+    "notes": [
+      "  step 1: read_file convert.py  (The test is failing because the conversion from Fahrenheit to Celsius is incorre)",
+      "  step 2: read_file report.py  (The formula for converting Fahrenheit to Celsius is correct. The issue might be )",
+      "  step 3: read_file test_report.py  (The report function is correctly using the to_celsius function. The issue might )",
+      "  step 4: read_file convert.py  (The test cases in test_report.py are correct. The issue might be in the to_celsi)",
+      "  step 5: read_file report.py  (The to_celsius function in convert.py is correct. The issue might be in the repo)",
+      "  step 6: read_file test_report.py  (The report function in report.py is correctly using the to_celsius function. The)",
+      "  step 7: read_file convert.py  (The test cases in test_report.py are correct. The issue might be in the to_celsi)",
+      "  step 8: read_file report.py  (The to_celsius function in convert.py is correct. The issue might be in the repo)",
+      "  step 9: read_file test_report.py  (The report function in report.py is correctly using the to_celsius function. The)",
+      "  step 10: read_file convert.py  (The test cases in test_report.py are correct. The issue might be in the to_celsi)",
+      "  step 11: read_file report.py  (The to_celsius function in convert.py is correct. The issue might be in the repo)",
+      "  step 12: read_file test_report.py  (The report function in report.py is correctly using the to_celsius function. The)",
+      "  step 13: read_file convert.py  (The test cases in test_report.py are correct. The issue might be in the to_celsi)",
+      "  step 14: read_file report.py  (The to_celsius function in convert.py is correct. The issue might be in the repo)",
+      "  step 15: read_file test_report.py  (The report function in report.py is correctly using the to_celsius function. The)"
+    ]
+  },
+  {
+    "id": "feat-multiply",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "calc.py"
+    ],
+    "approvals": 1,
+    "seconds": 49,
+    "log": [
+      "1: create_file calc.py",
+      "2: replace_in_file calc.py"
+    ],
+    "notes": [
+      "  step 1: create_file calc.py  (The test is failing because the 'multiply' function is not defined in calc.py.)",
+      "  step 2: replace_in_file calc.py  (I need to add the multiply function to calc.py.)"
+    ]
+  },
+  {
+    "id": "feat-is-even",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 1,
+    "edits": [
+      "parity.py"
+    ],
+    "approvals": 1,
+    "seconds": 24,
+    "log": [
+      "1: replace_in_file parity.py"
+    ],
+    "notes": [
+      "  step 1: replace_in_file parity.py  (Add is_even(n) function to parity.py)"
+    ]
+  },
+  {
+    "id": "feat-default",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 1,
+    "edits": [
+      "greet.py"
+    ],
+    "approvals": 1,
+    "seconds": 23,
+    "log": [
+      "1: replace_in_file greet.py"
+    ],
+    "notes": [
+      "  step 1: replace_in_file greet.py  (The function greet() is missing a parameter 'name'.)"
+    ]
+  },
+  {
+    "id": "feat-api-item",
+    "solved": false,
+    "agent_status": "stopped",
+    "steps": 15,
+    "edits": [
+      "app.py",
+      "app.py",
+      "app.py",
+      "app.py",
+      "app.py",
+      "app.py",
+      "app.py",
+      "app.py",
+      "app.py",
+      "app.py"
+    ],
+    "approvals": 10,
+    "seconds": 718,
+    "log": [
+      "1: read_file app.py",
+      "2: replace_in_file app.py",
+      "3: replace_in_file app.py",
+      "4: replace_in_file app.py",
+      "5: read_file app.py",
+      "6: replace_in_file app.py",
+      "7: replace_in_file app.py",
+      "8: replace_in_file app.py",
+      "9: replace_in_file app.py",
+      "10: replace_in_file app.py",
+      "11: replace_in_file app.py",
+      "12: replace_in_file app.py",
+      "13: replace_in_file app.py",
+      "14: replace_in_file app.py",
+      "15: replace_in_file app.py"
+    ],
+    "notes": [
+      "  step 1: read_file app.py  (The current test is failing because the endpoint /items/{item_id} is not impleme)",
+      "  step 2: replace_in_file app.py  (The current implementation only handles GET /items, not GET /items/{item_id}.)",
+      "  step 3: replace_in_file app.py  (I need to include all lines between the current endpoint and the new one.)",
+      "  step 4: replace_in_file app.py  (I need to include all lines between the current endpoint and the new one.)",
+      "  step 5: read_file app.py  (I'll read the file again to ensure I'm capturing the correct lines.)",
+      "  step 6: replace_in_file app.py  (I need to add the new endpoint without changing the existing one.)",
+      "  step 7: replace_in_file app.py  (The error is due to incorrect indentation in the new endpoint.)",
+      "  step 8: replace_in_file app.py  (The error is due to incorrect indentation in the new endpoint.)",
+      "  step 9: replace_in_file app.py  (The error is due to incorrect indentation in the new endpoint.)",
+      "  step 10: replace_in_file app.py  (The error is due to incorrect indentation in the new endpoint.)",
+      "  step 11: replace_in_file app.py  (The error is due to incorrect indentation in the new endpoint.)",
+      "  step 12: replace_in_file app.py  (The error is due to incorrect indentation in the new endpoint.)",
+      "  step 13: replace_in_file app.py  (The error is due to incorrect indentation in the new endpoint.)",
+      "  step 14: replace_in_file app.py  (The error is due to incorrect indentation in the new endpoint.)",
+      "  step 15: replace_in_file app.py  (The error is due to incorrect indentation in the new endpoint.)"
+    ]
+  },
+  {
+    "id": "feat-peek",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "stack.py"
+    ],
+    "approvals": 1,
+    "seconds": 32,
+    "log": [
+      "1: read_file stack.py",
+      "2: replace_in_file stack.py"
+    ],
+    "notes": [
+      "  step 1: read_file stack.py  (Add peek() method to Stack in stack.py)",
+      "  step 2: replace_in_file stack.py  (Add peek() method to Stack in stack.py)"
+    ]
+  },
+  {
+    "id": "feat-withdraw-check",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "bank.py"
+    ],
+    "approvals": 1,
+    "seconds": 54,
+    "log": [
+      "1: read_file bank.py",
+      "2: replace_in_file bank.py"
+    ],
+    "notes": [
+      "  step 1: read_file bank.py  (Read the bank.py file to understand the withdraw method.)",
+      "  step 2: replace_in_file bank.py  (The withdraw method should check if the amount is more than the balance and rais)"
+    ]
+  },
+  {
+    "id": "feat-toggle",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "todos.py"
+    ],
+    "approvals": 1,
+    "seconds": 49,
+    "log": [
+      "1: create_file todos.py",
+      "2: replace_in_file todos.py"
+    ],
+    "notes": [
+      "  step 1: create_file todos.py  (The error indicates that 'toggle' is not defined in 'todos.py'. I need to add th)",
+      "  step 2: replace_in_file todos.py  (I need to add the toggle function to todos.py.)"
+    ]
+  },
+  {
+    "id": "feat-word-count",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "words.py"
+    ],
+    "approvals": 1,
+    "seconds": 50,
+    "log": [
+      "1: read_file words.py",
+      "2: replace_in_file words.py"
+    ],
+    "notes": [
+      "  step 1: read_file words.py  (I need to modify the word_count function to ignore punctuation.)",
+      "  step 2: replace_in_file words.py  (I need to remove punctuation from the text before counting words.)"
+    ]
+  }
+]

@@ -1,0 +1,21 @@
+exam-grade             SOLVED agent:solved   steps  2 edits 1  58s
+exam-subtotal          SOLVED agent:solved   steps  2 edits 1  35s
+exam-unique            SOLVED agent:solved   steps  2 edits 1  28s
+exam-word-lengths      SOLVED agent:solved   steps  2 edits 1  32s
+exam-api-missing-user  SOLVED agent:solved   steps  3 edits 2  57s
+exam-freezing          SOLVED agent:solved   steps  3 edits 2  33s
+exam-pop-empty         SOLVED agent:solved   steps  2 edits 1  23s
+exam-api-add-numbers   SOLVED agent:solved   steps  2 edits 1  30s
+exam-count-words       SOLVED agent:solved   steps  2 edits 1  24s
+exam-add-median        SOLVED agent:solved   steps  2 edits 1  30s
+exam-add-deposit       SOLVED agent:solved   steps  2 edits 1  29s
+exam-add-api-delete    no     agent:stopped  steps 15 edits 2  549s
+exam-add-greeting      SOLVED agent:solved   steps  4 edits 2  39s
+exam-add-full-name     SOLVED agent:solved   steps  2 edits 2  32s
+exam-add-api-post      SOLVED agent:solved   steps  2 edits 1  29s
+exam-add-age-check     SOLVED agent:solved   steps  2 edits 1  20s
+exam-add-fahrenheit    SOLVED agent:solved   steps  1 edits 1  16s
+exam-running-total     SOLVED agent:solved   steps  2 edits 1  19s
+exam-api-sorted        SOLVED agent:solved   steps  2 edits 1  30s
+exam-shared-default    SOLVED agent:solved   steps  8 edits 5  128s
+qwen-7b-v7-exam: solved 19/20; average 62s per project

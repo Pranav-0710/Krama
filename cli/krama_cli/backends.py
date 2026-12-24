@@ -26,6 +26,32 @@ import urllib.request
 KRAMA_MODEL = "hf.co/CoBeDigger/krama-coder-1.5b"
 TIME_LIMIT = 600   # seconds to wait for one reply (a slow CPU can take a while)
 
+# The instruction Krama was trained with. krama sends it itself, so every
+# backend gives the model the same start, not only Ollama's Modelfile.
+KRAMA_SYSTEM = ("You are Krama, a Python and FastAPI coding assistant for beginners, "
+                "fine-tuned by CoBeDigger from Qwen2.5-Coder-1.5B-Instruct.")
+
+
+# Qwen's own models (the 7B `krama setup` installs on 16 GB computers) were never trained
+# by CoBeDigger, so their line does not say they were. They also never learnt Krama's
+# answer format, so it is written out here. Without it they wrote almost 3 times as much
+# text, and on a laptop CPU every word costs time.
+PLAIN_SYSTEM = (
+    "You are Krama, a Python and FastAPI coding assistant for beginners. "
+    "For a coding task, answer in three short parts and nothing else: 'Plan:' (a numbered list, "
+    "at most 4 short steps), 'Code:' (one python code block, with no example calls), and 'Why:' "
+    "(2 or 3 short notes in plain language on why the code is written this way). "
+    "For a quick question, give a short direct answer with no plan."
+)
+
+
+def krama_system(model):
+    """The instruction for this model: the 7B was trained with its own size in it."""
+    name = str(model).replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if "qwen" in name and "krama" not in name:
+        return PLAIN_SYSTEM
+    return KRAMA_SYSTEM.replace("1.5B", "7B") if "7b" in name else KRAMA_SYSTEM
+
 
 class BackendError(Exception):
     """The engine is missing, not running, or gave a reply we cannot read.
@@ -34,11 +60,30 @@ class BackendError(Exception):
     """
 
 
+class PromptTooLong(BackendError):
+    """The messages do not fit in the engine's context. Send fewer and try again."""
+
+
+def gap_prompt(before, after):
+    """How Qwen2.5-Coder (and so Krama) was taught to fill a gap in code."""
+    return f"<|fim_prefix|>{before}<|fim_suffix|>{after}<|fim_middle|>"
+
+
 class Backend:
     name = "backend"
 
     def chat(self, messages, schema=None):
         raise NotImplementedError
+
+    def fill(self, before, after, many=False):
+        """The line the model would write between `before` and `after` (with `many`, a few
+        lines), or None if this backend or model cannot fill gaps."""
+        return None
+
+    @property
+    def system(self):
+        """Krama's instruction for the model this backend runs."""
+        return krama_system(getattr(self, "model_file", None) or getattr(self, "model", ""))
 
     def close(self):
         """Stop anything the backend started. Nothing, by default."""
@@ -126,7 +171,14 @@ class LlamaServerBackend(Backend):
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         log = open(self.log_path, "wb")
         command = [str(self.server), "-m", str(self.model_file), "--host", "127.0.0.1",
-                   "--port", str(self.port), "-c", str(self.CONTEXT), "--no-webui", "--jinja"]
+                   "--port", str(self.port), "-c", str(self.CONTEXT), "--no-webui", "--jinja",
+                   # llama-server keeps old prompts in memory, up to 8 GB by default. With a 7B
+                   # model that filled a 16 GB laptop, so keep at most 1 GB.
+                   "--cache-ram", "1024",
+                   # By default most of the model sits in memory twice: the file, and a copy
+                   # rearranged for this CPU. This keeps only the copy: 2 GB less for the 7B,
+                   # and no slower.
+                   "--load-mode", "none"]
         flags = 0x08000000 if sys.platform == "win32" else 0   # no extra console window
         self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log,
                                         stderr=subprocess.STDOUT, creationflags=flags)
@@ -150,6 +202,20 @@ class LlamaServerBackend(Backend):
         self.close()
         raise BackendError(f"The built-in engine did not get ready within {self.START_LIMIT} seconds.\n{self.log_tail()}")
 
+    def fill(self, before, after, many=False):
+        name = os.path.basename(str(self.model_file)).lower()
+        if "qwen" not in name and "krama" not in name:
+            return None                                   # other models mark a gap differently
+        if self.process is None or self.process.poll() is not None:
+            self.start()
+        reply = self.post("/completion", {"prompt": gap_prompt(before, after), "temperature": 0, "seed": 0,
+                                          "n_predict": 120 if many else 80,
+                                          "stop": ["\n\n"] if many else ["\n"], "cache_prompt": True})
+        try:
+            return json.loads(reply)["content"]
+        except (ValueError, KeyError, TypeError) as error:
+            raise BackendError("The built-in engine sent a reply krama could not read.") from error
+
     def log_tail(self, lines=8):
         try:
             text = self.log_path.read_text(encoding="utf-8", errors="replace").strip().splitlines()
@@ -165,23 +231,29 @@ class LlamaServerBackend(Backend):
         if schema is not None:
             body["response_format"] = {"type": "json_schema",
                                        "json_schema": {"name": "reply", "schema": schema}}
-        request = urllib.request.Request(f"http://127.0.0.1:{self.port}/v1/chat/completions",
+        raw = self.post("/v1/chat/completions", body)
+        try:
+            return json.loads(raw)["choices"][0]["message"]["content"]
+        except (ValueError, KeyError, IndexError, TypeError) as error:
+            raise BackendError("The built-in engine sent a reply krama could not read.") from error
+
+    def post(self, path, body):
+        """Send `body` to the running engine and return its raw answer."""
+        request = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}",
                                          data=json.dumps(body).encode("utf-8"),
                                          headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(request, timeout=TIME_LIMIT) as response:
-                raw = response.read()
+                return response.read()
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace").strip()
+            if "exceed_context_size" in detail:
+                raise PromptTooLong(f"The prompt is too long for the built-in engine: {detail}") from error
             raise BackendError(f"The built-in engine answered with an error ({error.code}): {detail}") from error
         except (TimeoutError, socket.timeout) as error:
             raise BackendError(f"The built-in engine did not answer within {TIME_LIMIT} seconds.") from error
         except urllib.error.URLError as error:
             raise BackendError(f"Lost contact with the built-in engine.\n{self.log_tail()}") from error
-        try:
-            return json.loads(raw)["choices"][0]["message"]["content"]
-        except (ValueError, KeyError, IndexError, TypeError) as error:
-            raise BackendError("The built-in engine sent a reply krama could not read.") from error
 
     def close(self):
         if self.process is not None and self.process.poll() is None:

@@ -4,7 +4,8 @@
 one against a fingerprint (a SHA-256 hash) written below, so a broken or
 changed download is never used:
     1. a ready-made llama.cpp build for this computer (13-25 MB, no compiler needed)
-    2. the Krama model file (986 MB)
+    2. the model file: Qwen2.5-Coder-7B (4.7 GB) on a computer with 16 GB of memory,
+       else the Krama 1.5B model (986 MB)
 
 The engine version is pinned: every user gets exactly the build that was tested.
 """
@@ -40,10 +41,49 @@ ENGINE_FILES = {
                          "dc7aa17a67884619b7223870aca9fd6addbc01717713b04a714add1c31137359"),
 }
 
-MODEL_NAME = "krama-coder-1.5b-q4_k_m.gguf"
-MODEL_SIZE = 986048384
-MODEL_SHA256 = "f3b45d79f586935aa31748345b7e407283180cb48b76973e42542529cb13dc8c"
-MODEL_URL = "https://huggingface.co/CoBeDigger/krama-coder-1.5b/resolve/main/" + MODEL_NAME
+# The models `krama setup` can install: size -> (file name, bytes, sha256, download address).
+MODELS = {
+    "1.5b": ("krama-coder-1.5b-q4_k_m.gguf", 986048384,
+             "f3b45d79f586935aa31748345b7e407283180cb48b76973e42542529cb13dc8c",
+             "https://huggingface.co/CoBeDigger/krama-coder-1.5b/resolve/main/krama-coder-1.5b-q4_k_m.gguf"),
+    # Qwen's own 7B, not trained further: in the agent tests it beat every Krama model,
+    # trained 7B included (December 2026). Apache 2.0, like the 1.5B.
+    "7b": ("qwen2.5-coder-7b-instruct-q4_k_m.gguf", 4683073536,
+           "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c",
+           "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf"),
+}
+NAMES = {"1.5b": "Krama 1.5B", "7b": "Qwen2.5-Coder-7B"}
+# The 7B uses about 5 GB while it runs. A "16 GB" computer reports a little less than 16,
+# so 14 GB is the line: below it, the 1.5B leaves room for everything else.
+BIG_MODEL_GB = 14
+
+
+def memory_gb():
+    """This computer's memory (RAM) in GB, or None if it cannot be found."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            class Status(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong),
+                            ("total", ctypes.c_ulonglong), ("free", ctypes.c_ulonglong),
+                            ("total_page", ctypes.c_ulonglong), ("free_page", ctypes.c_ulonglong),
+                            ("total_virtual", ctypes.c_ulonglong), ("free_virtual", ctypes.c_ulonglong),
+                            ("free_extended", ctypes.c_ulonglong)]
+            status = Status()
+            status.length = ctypes.sizeof(Status)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return None
+            return status.total / 2**30
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def pick_size(memory=None):
+    """The model for this computer: the 7B with enough memory, else the 1.5B."""
+    memory = memory_gb() if memory is None else memory
+    return "7b" if memory and memory >= BIG_MODEL_GB else "1.5b"
 
 
 class SetupError(Exception):
@@ -100,6 +140,7 @@ def download(url, destination, size, sha256, say=print):
                     have = 0                     # the server ignored "resume"; start again
                 with open(partial, "ab" if have else "wb") as out:
                     shown = -1
+                    step = 2 if size > 2e9 else 10       # a slow 4.7 GB download should not look stuck
                     while True:
                         block = response.read(1 << 20)
                         if not block:
@@ -107,8 +148,8 @@ def download(url, destination, size, sha256, say=print):
                         out.write(block)
                         have += len(block)
                         percent = have * 100 // size
-                        if percent // 10 != shown:
-                            shown = percent // 10
+                        if percent // step != shown:
+                            shown = percent // step
                             say(f"    {destination.name}: {min(percent, 100)}%")
         except (urllib.error.URLError, OSError) as error:
             raise SetupError(f"Download of {destination.name} stopped ({error}). "
@@ -152,23 +193,26 @@ def find_server(folder):
 
 # ---------------------------------------------------------------- setup
 
-def setup(model_file=None, say=print):
-    """Install the engine and the model. Returns (server path, model path)."""
+def setup(model_file=None, say=print, size="auto"):
+    """Install the engine and the model. Returns (server path, model path).
+
+    `size`: "1.5b", "7b", or "auto" (pick by this computer's memory).
+    `model_file`: a model file the user already has; it decides the size itself."""
     system, chip = this_computer()
     if (system, chip) not in ENGINE_FILES:
         raise SetupError(f"There is no ready-made engine for {system} on {chip} yet. "
                          "Use Ollama instead: krama --backend ollama")
     home = krama_home()
-    name, size, sha256 = ENGINE_FILES[(system, chip)]
+    engine_name, engine_size, engine_sha256 = ENGINE_FILES[(system, chip)]
 
     engine_folder = home / "engine" / LLAMA_TAG
     try:
         server = find_server(engine_folder)
         say(f"  engine: already set up ({LLAMA_TAG})")
     except SetupError:
-        say(f"  engine: downloading llama.cpp {LLAMA_TAG} ({size / 1e6:.0f} MB)")
-        archive = home / "downloads" / name
-        download(LLAMA_URL.format(name=name), archive, size, sha256, say)
+        say(f"  engine: downloading llama.cpp {LLAMA_TAG} ({engine_size / 1e6:.0f} MB)")
+        archive = home / "downloads" / engine_name
+        download(LLAMA_URL.format(name=engine_name), archive, engine_size, engine_sha256, say)
         shutil.rmtree(engine_folder, ignore_errors=True)
         safe_extract(archive, engine_folder)
         archive.unlink()
@@ -176,18 +220,33 @@ def setup(model_file=None, say=print):
         if sys.platform != "win32":
             server.chmod(server.stat().st_mode | 0o111)
 
-    model = home / "models" / MODEL_NAME
-    if model.exists() and model.stat().st_size == MODEL_SIZE:
+    fingerprint = None
+    if model_file:
+        say(f"  model: checking {model_file}")
+        fingerprint = sha256_of(model_file)
+        found = [key for key, entry in MODELS.items() if entry[2] == fingerprint]
+        if not found:
+            raise SetupError(f"{model_file} is not a model krama knows: not the Krama 1.5B "
+                             "and not Qwen2.5-Coder-7B (the fingerprint does not match).")
+        if size not in ("auto", found[0]):
+            raise SetupError(f"{model_file} is the {NAMES[found[0]]} model, not the {size} one.")
+        size = found[0]
+    elif size == "auto":
+        size = pick_size()
+        memory = memory_gb()
+        why = f"this computer has {memory:.0f} GB of memory" if memory else "this computer's memory is unknown"
+        say(f"  model: {NAMES[size]}, because {why} (choose with --size 1.5b or --size 7b)")
+    name, model_size, model_sha256, url = MODELS[size]
+
+    model = home / "models" / name
+    if model.exists() and model.stat().st_size == model_size:
         say("  model: already set up")
     elif model_file:
-        say(f"  model: checking {model_file}")
-        if sha256_of(model_file) != MODEL_SHA256:
-            raise SetupError(f"{model_file} is not the Krama v0.1 model file (fingerprint does not match).")
         model.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(model_file, model)
     else:
-        say(f"  model: downloading Krama ({MODEL_SIZE / 1e6:.0f} MB, once)")
-        download(MODEL_URL, model, MODEL_SIZE, MODEL_SHA256, say)
+        say(f"  model: downloading {NAMES[size]} ({model_size / 1e6:.0f} MB, once)")
+        download(url, model, model_size, model_sha256, say)
 
     installed_record().write_text(json.dumps(
         {"tag": LLAMA_TAG, "server": str(server), "model": str(model)}, indent=2), encoding="utf-8")

@@ -1,0 +1,251 @@
+[
+  {
+    "id": "held-max",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "finder.py"
+    ],
+    "approvals": 1,
+    "seconds": 71,
+    "log": [
+      "1: read_file finder.py",
+      "2: replace_in_file finder.py"
+    ],
+    "notes": [
+      "  step 1: read_file finder.py  (The function find_max is returning the smallest number instead of the largest.)",
+      "  step 2: replace_in_file finder.py  (The function is comparing each value to the current best and updating best if th)"
+    ]
+  },
+  {
+    "id": "held-clean-name",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "names.py"
+    ],
+    "approvals": 1,
+    "seconds": 218,
+    "log": [
+      "1: read_file names.py",
+      "2: replace_in_file names.py"
+    ],
+    "notes": [
+      "  step 1: read_file names.py  (Read the current implementation of clean_name in names.py.)",
+      "  step 2: replace_in_file names.py  (The current implementation uses title(), which capitalizes the first letter of e)"
+    ]
+  },
+  {
+    "id": "held-last-item",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "items.py"
+    ],
+    "approvals": 1,
+    "seconds": 135,
+    "log": [
+      "1: read_file items.py",
+      "2: replace_in_file items.py"
+    ],
+    "notes": [
+      "  step 1: read_file items.py  (The function is trying to access an index that is out of range.)",
+      "  step 2: replace_in_file items.py  (The function is trying to access an index that is out of range.)"
+    ]
+  },
+  {
+    "id": "held-count-letters",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "letters_count.py"
+    ],
+    "approvals": 1,
+    "seconds": 90,
+    "log": [
+      "1: read_file letters_count.py",
+      "2: replace_in_file letters_count.py"
+    ],
+    "notes": [
+      "  step 1: read_file letters_count.py  (The error indicates that the dictionary 'counts' is not initialized before addin)",
+      "  step 2: replace_in_file letters_count.py  (The error is because 'counts[ch] += 1' tries to increment a value that doesn't e)"
+    ]
+  },
+  {
+    "id": "held-api-square",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "app.py"
+    ],
+    "approvals": 1,
+    "seconds": 60,
+    "log": [
+      "1: read_file app.py",
+      "2: replace_in_file app.py"
+    ],
+    "notes": [
+      "  step 1: read_file app.py  (The test is failing because the app is returning {'result': 6} instead of {'resu)",
+      "  step 2: replace_in_file app.py  (The function `square` is adding `n` to itself instead of squaring it. I need to )"
+    ]
+  },
+  {
+    "id": "held-percent",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "maths_tools.py"
+    ],
+    "approvals": 1,
+    "seconds": 38,
+    "log": [
+      "1: read_file maths_tools.py",
+      "2: replace_in_file maths_tools.py"
+    ],
+    "notes": [
+      "  step 1: read_file maths_tools.py  (The test is failing because 'percent' is not defined in maths_tools.py.)",
+      "  step 2: replace_in_file maths_tools.py  (I need to add the 'percent' function to maths_tools.py.)"
+    ]
+  },
+  {
+    "id": "held-palindrome",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 4,
+    "edits": [
+      "words_check.py"
+    ],
+    "approvals": 1,
+    "seconds": 63,
+    "log": [
+      "1: create_file words_check.py",
+      "2: replace_in_file words_check.py",
+      "3: read_file words_check.py",
+      "4: replace_in_file words_check.py"
+    ],
+    "notes": [
+      "  step 1: create_file words_check.py  (Add is_palindrome function to words_check.py)",
+      "  step 2: replace_in_file words_check.py  (Replace is_palindrome function in words_check.py)",
+      "  step 3: read_file words_check.py  (Read words_check.py to find the correct lines to replace)",
+      "  step 4: replace_in_file words_check.py  (Replace is_empty function with is_palindrome)"
+    ]
+  },
+  {
+    "id": "held-api-delete",
+    "solved": false,
+    "agent_status": "stopped",
+    "steps": 15,
+    "edits": [
+      "app.py",
+      "app.py",
+      "app.py",
+      "app.py"
+    ],
+    "approvals": 4,
+    "seconds": 586,
+    "log": [
+      "1: read_file app.py",
+      "2: replace_in_file app.py",
+      "3: replace_in_file app.py",
+      "4: replace_in_file app.py",
+      "5: read_file app.py",
+      "6: run_tests",
+      "7: replace_in_file app.py",
+      "8: read_file app.py",
+      "9: replace_in_file app.py",
+      "10: replace_in_file app.py",
+      "11: replace_in_file app.py",
+      "12: replace_in_file app.py",
+      "13: replace_in_file app.py",
+      "14: read_file app.py",
+      "15: replace_in_file app.py"
+    ],
+    "notes": [
+      "  step 1: read_file app.py  (The current implementation returns 404 for DELETE /items/{item_id}. I need to ad)",
+      "  step 2: replace_in_file app.py  (I need to add the DELETE endpoint and handle item deletion.)",
+      "  step 3: replace_in_file app.py  (The DELETE endpoint should return 204 No Content if the item is deleted successf)",
+      "  step 4: replace_in_file app.py  (The DELETE endpoint should return 204 No Content if the item is deleted successf)",
+      "  step 5: read_file app.py  (I need to ensure that the DELETE endpoint correctly handles the case when the it)",
+      "  step 6: run_tests  (The DELETE endpoint now correctly returns 204 when the item is deleted and 404 w)",
+      "  step 7: replace_in_file app.py  (The DELETE endpoint should return 204 No Content if the item is deleted successf)",
+      "  step 8: read_file app.py  (I need to ensure that the DELETE endpoint correctly handles the case when the it)",
+      "  step 9: replace_in_file app.py  (I need to ensure that the DELETE endpoint correctly handles the case when the it)",
+      "  step 10: replace_in_file app.py  (The DELETE endpoint should return 204 No Content if the item is deleted successf)",
+      "  step 11: replace_in_file app.py  (The DELETE endpoint should return 204 No Content if the item is deleted successf)",
+      "  step 12: replace_in_file app.py  (I need to ensure that the DELETE endpoint correctly handles the case when the it)",
+      "  step 13: replace_in_file app.py  (I need to ensure that the DELETE endpoint correctly handles the case when the it)",
+      "  step 14: read_file app.py  (I need to ensure that the DELETE endpoint correctly handles the case when the it)",
+      "  step 15: replace_in_file app.py  (The DELETE endpoint should return 204 No Content if the item is deleted successf)"
+    ]
+  },
+  {
+    "id": "held-area",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 1,
+    "edits": [
+      "shapes.py"
+    ],
+    "approvals": 1,
+    "seconds": 18,
+    "log": [
+      "1: replace_in_file shapes.py"
+    ],
+    "notes": [
+      "  step 1: replace_in_file shapes.py  (Add area() method to Rectangle in shapes.py)"
+    ]
+  },
+  {
+    "id": "held-tax",
+    "solved": false,
+    "agent_status": "stopped",
+    "steps": 15,
+    "edits": [
+      "shop.py",
+      "shop.py",
+      "shop.py"
+    ],
+    "approvals": 3,
+    "seconds": 362,
+    "log": [
+      "1: read_file shop.py",
+      "2: read_file tax.py",
+      "3: replace_in_file shop.py",
+      "4: read_file tax.py",
+      "5: replace_in_file shop.py",
+      "6: replace_in_file shop.py",
+      "7: replace_in_file shop.py",
+      "8: read_file shop.py",
+      "9: replace_in_file shop.py",
+      "10: read_file shop.py",
+      "11: read_file tax.py",
+      "12: read_file shop.py",
+      "13: read_file tax.py",
+      "14: read_file shop.py",
+      "15: replace_in_file shop.py"
+    ],
+    "notes": [
+      "  step 1: read_file shop.py  (The tax calculation is missing in the shop.py file.)",
+      "  step 2: read_file tax.py  (The tax calculation is missing in the shop.py file.)",
+      "  step 3: replace_in_file shop.py  (The tax calculation is missing in the shop.py file.)",
+      "  step 4: read_file tax.py  (The tax rate is not accessible in the shop.py file.)",
+      "  step 5: replace_in_file shop.py  (The tax rate is not accessible in the shop.py file.)",
+      "  step 6: replace_in_file shop.py  (The tax module is not imported in the shop.py file.)",
+      "  step 7: replace_in_file shop.py  (The tax calculation is still incorrect.)",
+      "  step 8: read_file shop.py  (Re-examine the shop.py file for any other potential issues.)",
+      "  step 9: replace_in_file shop.py  (The tax module is being imported inside the function, which is unnecessary and c)",
+      "  step 10: read_file shop.py  (Re-examine the shop.py file for any other potential issues.)",
+      "  step 11: read_file tax.py  (The issue is likely with the tax module or its usage.)",
+      "  step 12: read_file shop.py  (The tax module seems to be correctly defined. The issue might be in how the tax )",
+      "  step 13: read_file tax.py  (The issue is likely with the tax module or its usage.)",
+      "  step 14: read_file shop.py  (The tax module seems to be correctly defined. The issue might be in how the tax )",
+      "  step 15: replace_in_file shop.py  (The tax module is being imported inside the function, which is unnecessary and c)"
+    ]
+  }
+]

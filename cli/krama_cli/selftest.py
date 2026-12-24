@@ -8,6 +8,7 @@ whether it does what the question asked:
        so the tests come from what was asked, not from what was written.
        The reply is forced into a fixed JSON shape, so it can always be read.
     2. Each test runs on its own, in the same limited process as the check.
+       Tests that fail this way are tried once more in order, as one story.
     3. The result for each test is one of:
            ok        the test passed
            fail      the code gave the wrong result (with what it gave)
@@ -44,9 +45,12 @@ The answer defines:
 Each test is one line of Python that ends with an `assert`. Every test starts from a fresh copy of the code, so if a test needs something to exist first, create it on the same line, separated by `;`.{client_note}
 Reply with JSON like {{"tests": ["assert ...", "assert ..."]}}."""
 
-CLIENT_NOTE = (" To test an endpoint, use `client`, a FastAPI TestClient for the app, for example "
+CLIENT_NOTE = (" To test an endpoint, use `client`, a FastAPI TestClient for the app. `client` already exists: "
+               "do not import anything, and do not create the app, the endpoints or the client again. "
+               "Call only the endpoints listed above; the answer has no others. "
+               "Nothing made in one test is there in the next. For example "
                "`assert client.get(\"/path\").status_code == 200` or "
-               "`client.post(\"/things\", json={...}); assert client.get(\"/things/1\").status_code == 200`.")
+               "`assert client.post(\"/things\", json={...}).json() == {...}`.")
 
 # Runs inside the limited process. It is krama's own code, not the model's.
 HARNESS = r'''
@@ -61,6 +65,7 @@ def fresh_namespace():
     if "app" in namespace:
         from fastapi.testclient import TestClient
         namespace["client"] = TestClient(namespace["app"])
+        namespace["TestClient"] = TestClient     # some tests start with `client = TestClient(app)`
     return namespace
 
 try:
@@ -102,6 +107,18 @@ if ready:
                 results.append({"status": "bad test", "detail": detail})
             else:
                 results.append({"status": "error", "detail": detail})
+
+# Models often write their tests as one story ("the second note gets id 2"), although each
+# runs on a fresh copy. So a test that failed also counts as ok if it passes in order.
+if ready and any(result["status"] in ("fail", "error") for result in results):
+    story = fresh_namespace()
+    for number, source in enumerate(json.load(open("krama_tests.json", encoding="utf-8"))):
+        try:
+            exec(compile(source, "<test>", "exec"), dict(story))
+        except Exception:
+            continue
+        if results[number]["status"] in ("fail", "error"):
+            results[number] = {"status": "ok"}
 
 json.dump(results, open("krama_results.json", "w", encoding="utf-8"))
 '''
@@ -180,7 +197,7 @@ def write_tests(question, code, backend):
         return []
     prompt = TEST_REQUEST.format(question=question, interface=names,
                                  client_note=CLIENT_NOTE if is_endpoint_code(code) else "")
-    reply = backend.chat([{"role": "system", "content": KRAMA_SYSTEM},
+    reply = backend.chat([{"role": "system", "content": getattr(backend, "system", KRAMA_SYSTEM)},
                           {"role": "user", "content": prompt}], schema=TESTS_SCHEMA)
     try:
         tests = json.loads(reply)["tests"]

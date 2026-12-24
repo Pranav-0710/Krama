@@ -83,3 +83,43 @@ def test_unknown_backend_is_refused():
     with pytest.raises(BackendError, match="Unknown backend"):
         make_backend("nope")
     assert isinstance(make_backend("ollama"), OllamaBackend)
+
+
+def test_the_system_line_names_the_model_size():
+    seven = backends.KRAMA_SYSTEM.replace("1.5B", "7B")
+    assert backends.krama_system(r"C:\models\krama-coder-7b-r5-q4_k_m.gguf") == seven
+    assert backends.krama_system("models/krama-coder-1.5b-r5-q4_k_m.gguf") == backends.KRAMA_SYSTEM
+    assert backends.krama_system(r"C:\7b-folder\krama-coder-1.5b.gguf") == backends.KRAMA_SYSTEM   # the file name counts
+    assert OllamaBackend().system == backends.KRAMA_SYSTEM
+    assert OllamaBackend(model="krama-7b").system == seven
+    # Qwen's own models were not trained by CoBeDigger, so their line does not say so.
+    assert backends.krama_system("models/qwen2.5-coder-7b-instruct-q4_k_m.gguf") == backends.PLAIN_SYSTEM
+    assert OllamaBackend(model="qwen2.5-coder:7b").system == backends.PLAIN_SYSTEM
+    assert "CoBeDigger" not in backends.PLAIN_SYSTEM
+    # They never learnt Krama's answer format either, so their line spells it out.
+    for part in ("'Plan:'", "'Code:'", "'Why:'", "short"):
+        assert part in backends.PLAIN_SYSTEM
+
+
+def test_the_engine_fills_a_gap_only_with_models_that_learnt_it(monkeypatch):
+    from krama_cli.backends import LlamaServerBackend
+    sent = []
+
+    class Running:
+        def poll(self):
+            return None
+
+    def engine(model):
+        backend = LlamaServerBackend(files=("server", model))
+        backend.process = Running()
+        monkeypatch.setattr(backend, "post", lambda path, body: sent.append((path, body)) or b'{"content": "x = 1"}')
+        backend.close = lambda: None
+        return backend
+
+    assert engine("other-model.gguf").fill("a\n", "\nb") is None and sent == []
+    assert engine("qwen2.5-coder-7b.gguf").fill("a\n", "\nb") == "x = 1"
+    path, body = sent[0]
+    assert body["stop"] == ["\n"]
+    engine("qwen2.5-coder-7b.gguf").fill("a\n", "\nb", many=True)
+    assert sent[1][1]["stop"] == ["\n\n"] and sent[1][1]["n_predict"] > body["n_predict"]
+    assert path == "/completion" and body["prompt"] == "<|fim_prefix|>a\n<|fim_suffix|>\nb<|fim_middle|>"

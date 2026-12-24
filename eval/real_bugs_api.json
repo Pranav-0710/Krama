@@ -1,0 +1,158 @@
+{
+ "fastapi-sso": [
+  {
+   "kind": "one line",
+   "path": "fastapi_sso/sso/gitlab.py",
+   "changes": [
+    {
+     "start": 1944,
+     "end": 1948,
+     "new": " != "
+    }
+   ]
+  },
+  {
+   "kind": "one line",
+   "path": "fastapi_sso/sso/base.py",
+   "changes": [
+    {
+     "start": 12238,
+     "end": 12242,
+     "new": ""
+    }
+   ]
+  },
+  {
+   "kind": "two mistakes",
+   "path": "fastapi_sso/sso/base.py",
+   "changes": [
+    {
+     "start": 21534,
+     "end": 21542,
+     "new": " in "
+    },
+    {
+     "start": 22453,
+     "end": 22457,
+     "new": " is not "
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "fastapi_sso/sso/base.py",
+   "changes": [
+    {
+     "start": 2802,
+     "end": 2900,
+     "new": ""
+    }
+   ]
+  },
+  {
+   "kind": "two mistakes",
+   "path": "fastapi_sso/sso/base.py",
+   "changes": [
+    {
+     "start": 19208,
+     "end": 19216,
+     "new": " is "
+    },
+    {
+     "start": 19332,
+     "end": 19336,
+     "new": "False"
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "fastapi_sso/sso/base.py",
+   "changes": [
+    {
+     "start": 28468,
+     "end": 28680,
+     "new": ""
+    }
+   ]
+  }
+ ],
+ "fastapi-login": [
+  {
+   "kind": "one line",
+   "path": "fastapi_login/fastapi_login.py",
+   "changes": [
+    {
+     "start": 6778,
+     "end": 6782,
+     "new": "False"
+    }
+   ]
+  },
+  {
+   "kind": "one line",
+   "path": "fastapi_login/fastapi_login.py",
+   "changes": [
+    {
+     "start": 13493,
+     "end": 13497,
+     "new": ""
+    }
+   ]
+  },
+  {
+   "kind": "two mistakes",
+   "path": "fastapi_login/fastapi_login.py",
+   "changes": [
+    {
+     "start": 2405,
+     "end": 2410,
+     "new": " or "
+    },
+    {
+     "start": 3300,
+     "end": 3305,
+     "new": "True"
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "fastapi_login/fastapi_login.py",
+   "changes": [
+    {
+     "start": 12565,
+     "end": 12646,
+     "new": ""
+    }
+   ]
+  },
+  {
+   "kind": "two mistakes",
+   "path": "fastapi_login/fastapi_login.py",
+   "changes": [
+    {
+     "start": 7285,
+     "end": 7290,
+     "new": "True"
+    },
+    {
+     "start": 7307,
+     "end": 7311,
+     "new": "False"
+    }
+   ]
+  },
+  {
+   "kind": "lost lines",
+   "path": "fastapi_login/secrets.py",
+   "changes": [
+    {
+     "start": 2151,
+     "end": 2274,
+     "new": ""
+    }
+   ]
+  }
+ ]
+}

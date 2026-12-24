@@ -1,0 +1,194 @@
+[
+  {
+    "id": "held-max",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "finder.py"
+    ],
+    "approvals": 1,
+    "seconds": 38,
+    "log": [
+      "1: read_file finder.py",
+      "2: replace_in_file finder.py"
+    ],
+    "notes": [
+      "  step 1: read_file finder.py  (The function find_max is returning the smallest number instead of the largest.)",
+      "  step 2: replace_in_file finder.py  (The function is comparing each value to the current best and updating best if th)"
+    ]
+  },
+  {
+    "id": "held-clean-name",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "names.py"
+    ],
+    "approvals": 1,
+    "seconds": 21,
+    "log": [
+      "1: read_file names.py",
+      "2: replace_in_file names.py"
+    ],
+    "notes": [
+      "  step 1: read_file names.py  (Read the current implementation of clean_name in names.py)",
+      "  step 2: replace_in_file names.py  (The current implementation uses title(), which capitalizes the first letter of e)"
+    ]
+  },
+  {
+    "id": "held-last-item",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "items.py"
+    ],
+    "approvals": 1,
+    "seconds": 22,
+    "log": [
+      "1: read_file items.py",
+      "2: replace_in_file items.py"
+    ],
+    "notes": [
+      "  step 1: read_file items.py  (The function is trying to access an index that is out of range.)",
+      "  step 2: replace_in_file items.py  (The function is trying to access an index that is out of range.)"
+    ]
+  },
+  {
+    "id": "held-count-letters",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "letters_count.py"
+    ],
+    "approvals": 1,
+    "seconds": 25,
+    "log": [
+      "1: read_file letters_count.py",
+      "2: replace_in_file letters_count.py"
+    ],
+    "notes": [
+      "  step 1: read_file letters_count.py  (The error indicates that the dictionary 'counts' is not initialized before addin)",
+      "  step 2: replace_in_file letters_count.py  (The error is because 'counts[ch] += 1' tries to increment a value that doesn't e)"
+    ]
+  },
+  {
+    "id": "held-api-square",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "app.py"
+    ],
+    "approvals": 1,
+    "seconds": 31,
+    "log": [
+      "1: read_file app.py",
+      "2: replace_in_file app.py"
+    ],
+    "notes": [
+      "  step 1: read_file app.py  (The test is failing because the function is returning 6 instead of 9 for n=3.)",
+      "  step 2: replace_in_file app.py  (The function is adding n to itself instead of squaring it.)"
+    ]
+  },
+  {
+    "id": "held-percent",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "maths_tools.py"
+    ],
+    "approvals": 1,
+    "seconds": 27,
+    "log": [
+      "1: read_file maths_tools.py",
+      "2: replace_in_file maths_tools.py"
+    ],
+    "notes": [
+      "  step 1: read_file maths_tools.py  (The test is failing because 'percent' is not defined in maths_tools.py.)",
+      "  step 2: replace_in_file maths_tools.py  (I need to add the 'percent' function to maths_tools.py.)"
+    ]
+  },
+  {
+    "id": "held-palindrome",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "words_check.py"
+    ],
+    "approvals": 1,
+    "seconds": 28,
+    "log": [
+      "1: create_file words_check.py",
+      "2: replace_in_file words_check.py"
+    ],
+    "notes": [
+      "  step 1: create_file words_check.py  (Add is_palindrome function to words_check.py)",
+      "  step 2: replace_in_file words_check.py  (Add is_palindrome function to words_check.py)"
+    ]
+  },
+  {
+    "id": "held-api-delete",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "app.py"
+    ],
+    "approvals": 1,
+    "seconds": 39,
+    "log": [
+      "1: read_file app.py",
+      "2: replace_in_file app.py"
+    ],
+    "notes": [
+      "  step 1: read_file app.py  (The DELETE endpoint is not implemented in app.py. I need to add the logic to rem)",
+      "  step 2: replace_in_file app.py  (I need to add the DELETE endpoint to remove an item and return 204 or 404.)"
+    ]
+  },
+  {
+    "id": "held-area",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 2,
+    "edits": [
+      "shapes.py"
+    ],
+    "approvals": 1,
+    "seconds": 18,
+    "log": [
+      "1: read_file shapes.py",
+      "2: replace_in_file shapes.py"
+    ],
+    "notes": [
+      "  step 1: read_file shapes.py  (Add area() method to Rectangle in shapes.py)",
+      "  step 2: replace_in_file shapes.py  (Add area() method to Rectangle in shapes.py)"
+    ]
+  },
+  {
+    "id": "held-tax",
+    "solved": true,
+    "agent_status": "solved",
+    "steps": 3,
+    "edits": [
+      "tax.py"
+    ],
+    "approvals": 1,
+    "seconds": 31,
+    "log": [
+      "1: read_file shop.py",
+      "2: read_file tax.py",
+      "3: replace_in_file tax.py"
+    ],
+    "notes": [
+      "  step 1: read_file shop.py  (The shop total calculation is incorrect. I need to add 10% tax to each price.)",
+      "  step 2: read_file tax.py  (The function `total` is using the `add_tax` function from the `tax.py` module. I)",
+      "  step 3: replace_in_file tax.py  (The `add_tax` function is currently multiplying the price by the tax rate, but i)"
+    ]
+  }
+]

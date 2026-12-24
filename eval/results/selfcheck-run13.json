@@ -1,0 +1,319 @@
+[
+  {
+    "id": "py-group-by-first-letter",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Initialize an empty dictionary to store the grouped words.\n2. Iterate through each word in the input list.\n3. For each word, check if it is not empty and get its first letter.\n4. Add the word to the corresponding list in the dictionary based on its first letter.\n\nCode:\n```python\ndef group_by_first_letter(words):\n    grouped_words = {}\n    for word in words:\n        if word:\n            first_letter = word[0].lower()\n            if first_letter not in grouped_words:\n                grouped_words[first_letter] = []\n            grouped_words[first_letter].append(word)\n    return grouped_words\n```\n\nWhy:\n- The function initializes an empty dictionary to store the grouped words.\n- It iterates through each word in the input list, checking if it is not empty.\n- For each non-empty word, it extracts the first letter and converts it to lowercase.\n- If the first letter is not already a key in the dictionary, it adds it with an empty list.\n- The word is then appended to the list corresponding to its first letter.\n- Finally, the function returns the dictionary containing the grouped words.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-count-words",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Convert the text to lowercase to treat upper and lower case as the same.\n2. Split the text into words using spaces as delimiters.\n3. Use a dictionary to count occurrences of each word.\n4. Return the dictionary.\n\nCode:\n```python\ndef count_words(text):\n    words = text.lower().split()\n    word_count = {}\n    for word in words:\n        if word in word_count:\n            word_count[word] += 1\n        else:\n            word_count[word] = 1\n    return word_count\n```\n\nWhy:\n- The function first converts the text to lowercase to ensure that word counting is case-insensitive.\n- It then splits the text into words using spaces as delimiters.\n- A dictionary is used to keep track of the count of each word. If a word is already in the dictionary, its count is incremented; otherwise, it is added with a count of 1.\n- Finally, the dictionary containing the word counts is returned.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-safe-divide",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Define the function `safe_divide` with parameters `a` and `b`.\n2. Check if `b` is zero.\n3. If `b` is not zero, return the result of `a / b`.\n4. If `b` is zero, return `None`.\n\nCode:\n```python\ndef safe_divide(a, b):\n    if b == 0:\n        return None\n    return a / b\n```\n\nWhy:\n- The function checks if the divisor `b` is zero before performing the division.\n- If `b` is zero, it returns `None` to avoid division by zero errors.\n- If `b` is not zero, it performs the division and returns the result.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-flatten-one-level",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Define a function `flatten` that takes a list of lists as an argument.\n2. Use list comprehension to iterate through each item in the input list.\n3. If the item is a list, extend the result list with its elements; otherwise, append the item directly.\n4. Return the flattened list.\n\nCode:\n```python\ndef flatten(lists):\n    return [item for sublist in lists for item in (sublist if isinstance(sublist, list) else [sublist])]\n```\n\nWhy:\n- The function uses list comprehension to iterate through each sublist and each item within those sublists.\n- It checks if an item is a list using `isinstance(sublist, list)`. If true, it extends the result list with the elements of the sublist.\n- If the item is not a list, it appends the item directly to the result list.\n- This approach ensures that only one level of nesting is flattened, as requested.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "warning",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-most-common",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Check if the list is empty. If it is, return None.\n2. Use a dictionary to count occurrences of each item.\n3. Find the item with the highest count.\n4. If there are multiple items with the same highest count, return the first one encountered.\n\nCode:\n```python\ndef most_common(items):\n    if not items:\n        return None\n    count_dict = {}\n    for item in items:\n        if item in count_dict:\n            count_dict[item] += 1\n        else:\n            count_dict[item] = 1\n    max_count = max(count_dict.values())\n    for item in items:\n        if count_dict[item] == max_count:\n            return item\n```\n\nWhy:\n- The function first checks if the list is empty and returns None if true.\n- It then iterates through the list to count occurrences of each item using a dictionary.\n- After counting, it finds the maximum count.\n- Finally, it iterates through the list again to return the first item that matches the maximum count, ensuring that if there are ties, the first one is returned.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-parse-config",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Split the input text into lines.\n2. Iterate through each line, stripping spaces and skipping blank lines or lines starting with '#'.\n3. Split each valid line on the first equals sign to separate the key and value.\n4. Add the key-value pair to a dictionary, stripping spaces from both.\n\nCode:\n```python\ndef parse_config(text):\n    config = {}\n    for line in text.splitlines():\n        line = line.strip()\n        if not line or line.startswith('#'):\n            continue\n        key, value = line.split('=', 1)\n        config[key.strip()] = value.strip()\n    return config\n```\n\nWhy:\n- The function splits the input text into lines to process each one individually.\n- It strips spaces from each line and checks if it should be skipped.\n- It splits each line on the first equals sign to ensure the value can contain equals signs.\n- It adds the stripped key-value pairs to a dictionary, ensuring both are clean strings.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-chunk",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Define a function `chunk` that takes two parameters: `items` (the list to be chunked) and `size` (the size of each chunk).\n2. Initialize an empty list `result` to store the chunks.\n3. Use a loop to iterate over the `items` list in steps of `size`.\n4. For each iteration, slice the `items` list from the current index to `index + size` and append the slice to `result`.\n5. Return the `result` list.\n\nCode:\n```python\ndef chunk(items, size):\n    result = []\n    for i in range(0, len(items), size):\n        result.append(items[i:i + size])\n    return result\n```\n\nWhy:\n- The function uses a loop to iterate through the list in steps of the given size.\n- It slices the list from the current index to `index + size` to create each chunk.\n- The loop ensures that the last chunk can be shorter if the list length is not a multiple of the chunk size.\n- The function handles an empty list by returning an empty list, as no chunks can be created from an empty list.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-dedupe",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Create an empty list to store unique items.\n2. Create an empty set to track seen items.\n3. Iterate through the input list.\n4. For each item, check if it's in the seen set.\n5. If not, add it to both the unique list and the seen set.\n6. Return the unique list.\n\nCode:\n```python\ndef dedupe(items):\n    unique_items = []\n    seen = set()\n    for item in items:\n        if item not in seen:\n            unique_items.append(item)\n            seen.add(item)\n    return unique_items\n```\n\nWhy:\n- The function iterates through the list once, ensuring O(n) complexity.\n- Using a set for seen items allows for O(1) average-time complexity for membership checks.\n- The order of items is preserved as they are added to the unique list in the order they appear.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-average-scores",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Initialize an empty dictionary to store the average scores.\n2. Iterate through each record in the input list.\n3. For each record, add the score to a list in the dictionary keyed by the name.\n4. After processing all records, calculate the average score for each person and update the dictionary.\n\nCode:\n```python\ndef average_scores(records):\n    scores_dict = {}\n    for record in records:\n        name = record['name']\n        score = record['score']\n        if name not in scores_dict:\n            scores_dict[name] = {'total': 0, 'count': 0}\n        scores_dict[name]['total'] += score\n        scores_dict[name]['count'] += 1\n    for name in scores_dict:\n        scores_dict[name] = scores_dict[name]['total'] / scores_dict[name]['count']\n    return scores_dict\n```\n\nWhy:\n- We use a dictionary to keep track of the total scores and the count of scores for each person.\n- We iterate through the records once to populate this dictionary.\n- We calculate the average for each person by dividing the total score by the count of scores.\n- This approach ensures that we handle multiple records for the same person correctly.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "warning",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-merge-totals",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Create a new dictionary to store the merged results.\n2. Iterate over the keys in the first dictionary and add them to the new dictionary.\n3. Iterate over the keys in the second dictionary and add them to the new dictionary, summing values if the key already exists.\n4. Return the new dictionary.\n\nCode:\n```python\ndef merge_totals(a, b):\n    merged = a.copy()\n    for key, value in b.items():\n        if key in merged:\n            merged[key] += value\n        else:\n            merged[key] = value\n    return merged\n```\n\nWhy:\n- We use `a.copy()` to ensure the first dictionary is not changed.\n- We iterate over both dictionaries to cover all keys.\n- We sum values for keys that exist in both dictionaries.\n- We add new keys and their values directly to the merged dictionary.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "py-to-snake-case",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Check if the input string is empty, return it as is.\n2. Split the string into words using non-alphanumeric characters as delimiters.\n3. Convert each word to lowercase.\n4. Join the words with underscores.\n\nCode:\n```python\nimport re\n\ndef to_snake_case(name):\n    if not name:\n        return name\n    words = re.split('(\\W+)', name)\n    words = [word.lower() for word in words if word.isalnum()]\n    return '_'.join(words)\n```\n\nWhy:\n- The function first checks if the input is empty and returns it directly if so.\n- It uses a regular expression to split the string into words and keep the delimiters.\n- It converts each word to lowercase to ensure uniformity.\n- Finally, it joins the words with underscores to form the snake_case string.",
+    "passed": false,
+    "check": "passed",
+    "krama_tests": "failed",
+    "tries": 2,
+    "notes": [
+      "  writing and running tests...",
+      "  tests: 3 of 4 of Krama's own tests failed (the code or the tests may be wrong)",
+      "  asking Krama to fix it (try 2 of 3)...",
+      "  the fix was not better, so krama kept the earlier answer"
+    ]
+  },
+  {
+    "id": "py-sum-numbers",
+    "kind": "python",
+    "backend": "local",
+    "answer": "Plan:\n1. Split the input string by commas.\n2. Filter out any empty strings.\n3. Convert the remaining strings to integers.\n4. Sum the integers and return the result.\n\nCode:\n```python\ndef sum_numbers(text):\n    parts = text.split(',')\n    parts = [part.strip() for part in parts if part.strip()]\n    numbers = [int(part) for part in parts]\n    return sum(numbers)\n```\n\nWhy:\n- `split(',')` breaks the string into parts based on commas.\n- `strip()` removes any spaces around each part.\n- `[part.strip() for part in parts if part.strip()]` filters out any empty strings.\n- `[int(part) for part in parts]` converts the valid parts to integers.\n- `sum(numbers)` calculates the total sum of the integers.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-create-item",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import necessary modules from FastAPI and Pydantic.\n2. Define a Pydantic model for the item with name and price.\n3. Create a list to store items with their IDs.\n4. Define the POST endpoint /items to accept JSON, add it to the list with an ID, and return the item with the ID.\n\nCode:\n```python\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\nitems = []\nitem_id = 1\n\nclass Item(BaseModel):\n    name: str\n    price: float\n\n@app.post(\"/items/\")\ndef create_item(item: Item):\n    global item_id\n    item_dict = item.dict()\n    item_dict[\"id\"] = item_id\n    items.append(item_dict)\n    item_id += 1\n    return item_dict\n```\n\nWhy:\n- We use Pydantic to define the structure of the item data.\n- A list is used to store items, and a global variable keeps track of the next item ID.\n- The POST endpoint creates a new item, assigns it an ID, and returns it in the response.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-health",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import FastAPI from fastapi module.\n2. Create an instance of FastAPI.\n3. Define a GET endpoint at /health.\n4. Return {\"status\": \"ok\"} from the endpoint.\n\nCode:\n```python\nfrom fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get(\"/health\")\ndef health_check():\n    return {\"status\": \"ok\"}\n```\n\nWhy:\n- Importing FastAPI allows us to use its functionalities.\n- Creating an instance of FastAPI sets up the app.\n- Defining a GET endpoint at /health maps the URL to a function.\n- Returning {\"status\": \"ok\"} provides a simple response indicating the app is healthy.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-hello-path",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import FastAPI and create an instance of the app.\n2. Define a GET endpoint at /hello/{name}.\n3. Use the path parameter {name} to customize the response.\n4. Return a JSON response with a personalized message.\n\nCode:\n```python\nfrom fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get(\"/hello/{name}\")\ndef hello(name: str):\n    return {\"message\": f\"Hello, {name}\"}\n```\n\nWhy:\n- The `FastAPI` import sets up the framework.\n- The `app.get` decorator defines a GET endpoint.\n- The `name: str` parameter captures the name from the URL.\n- The return statement formats the message using an f-string.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-add-query",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import FastAPI and create an instance of the FastAPI class.\n2. Define a GET endpoint at \"/add\" that takes two query parameters, \"a\" and \"b\".\n3. Ensure both parameters are integers and required.\n4. Return a JSON response with the sum of \"a\" and \"b\".\n\nCode:\n```python\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\n@app.get(\"/add\")\nasync def add_numbers(a: int = Query(..., description=\"First number\"), b: int = Query(..., description=\"Second number\")):\n    return {\"result\": a + b}\n```\n\nWhy:\n- The `Query` function is used to specify that \"a\" and \"b\" are required and to provide a description.\n- The endpoint returns a JSON object with the key \"result\" and the value being the sum of \"a\" and \"b\".",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "passed",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-get-item-404",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import FastAPI and create an instance of the FastAPI class.\n2. Define a dictionary to store the items with their IDs as keys.\n3. Create a GET endpoint that takes an item_id as a path parameter.\n4. Check if the item_id exists in the dictionary and return the corresponding item or a 404 error.\n\nCode:\n```python\nfrom fastapi import FastAPI, HTTPException\n\napp = FastAPI()\n\nitems = {\n    1: {\"id\": 1, \"name\": \"pen\"},\n    2: {\"id\": 2, \"name\": \"book\"}\n}\n\n@app.get(\"/items/{item_id}\")\ndef read_item(item_id: int):\n    if item_id in items:\n        return items[item_id]\n    else:\n        raise HTTPException(status_code=404, detail=\"Item not found\")\n```\n\nWhy:\n- The dictionary `items` stores the items with their IDs as keys for quick lookup.\n- The `@app.get` decorator defines a GET endpoint that takes an `item_id` as a path parameter.\n- The function `read_item` checks if the `item_id` exists in the `items` dictionary and returns the corresponding item. If not, it raises an `HTTPException` with a 404 status code and a detail message.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-create-user-201",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import FastAPI and create an instance of the FastAPI class.\n2. Define a Pydantic model to validate the incoming JSON body.\n3. Create a POST endpoint at /users that accepts the JSON body and returns it.\n4. Set the status code of the response to 201.\n\nCode:\n```python\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nclass User(BaseModel):\n    username: str\n\n@app.post(\"/users\", status_code=201)\nasync def create_user(user: User):\n    return user\n```\n\nWhy:\n- The `User` model ensures that the incoming JSON body contains a valid `username` field.\n- The `@app.post` decorator defines a POST endpoint at `/users` that expects a JSON body.\n- The `status_code=201` argument sets the HTTP status code of the response to 201, indicating that a new resource was created.\n- The `create_user` function returns the received `user` object, which FastAPI automatically converts to JSON.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-validate-price",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import FastAPI and create an instance of the app.\n2. Define a Pydantic model for the request body with name and price fields.\n3. Create a POST endpoint at /products that validates the price and returns the input data.\n4. Run the app to listen for requests.\n\nCode:\n```python\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nclass Product(BaseModel):\n    name: str\n    price: float\n\n@app.post(\"/products\")\nasync def create_product(product: Product):\n    if product.price <= 0:\n        raise HTTPException(status_code=400, detail=\"Price must be greater than zero\")\n    return product\n\n```\n\nWhy:\n- The `Product` model ensures the request body has the correct structure and types.\n- The `create_product` function checks if the price is greater than zero and raises an exception if not, which FastAPI will handle by returning a 400 Bad Request with the specified detail.\n- The endpoint returns the received product data as JSON.",
+    "passed": false,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-search-default",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import FastAPI and create an instance of the FastAPI class.\n2. Define a GET endpoint at \"/search\" with a required query parameter \"q\" and an optional query parameter \"limit\".\n3. Set the default value of \"limit\" to 10 if not provided.\n4. Return a JSON response with the query parameters.\n\nCode:\n```python\nfrom fastapi import FastAPI, Query\n\napp = FastAPI()\n\n@app.get(\"/search\")\nasync def search(q: str, limit: int = Query(10, ge=1)):\n    return {\"q\": q, \"limit\": limit}\n```\n\nWhy:\n- The `Query` function from FastAPI is used to define the query parameters with a default value and validation.\n- The `ge=1` ensures that the \"limit\" parameter is a whole number greater than or equal to 1.\n- The function returns a dictionary with the query parameters, which FastAPI automatically converts to JSON.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-notes-delete",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "**Plan:**\n1. Ensure the `response_model` is correctly defined using a Pydantic model.\n2. Correct the `response_model` syntax.\n3. Verify the FastAPI version compatibility.\n\n**Code:**\n```python\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel\n\napp = FastAPI()\nnotes = {}\nnote_id = 1\n\nclass Note(BaseModel):\n    text: str\n\nclass NoteResponse(BaseModel):\n    id: int\n    text: str\n\n@app.post(\"/notes\", response_model=NoteResponse)\ndef create_note(note: Note):\n    global note_id\n    notes[note_id] = note.text\n    response = NoteResponse(id=note_id, text=note.text)\n    note_id += 1\n    return response\n\n@app.delete(\"/notes/{note_id}\", status_code=204)\ndef delete_note(note_id: int):\n    if note_id not in notes:\n        raise HTTPException(status_code=404, detail=\"Note not found\")\n    del notes[note_id]\n```\n\n**Why:**\n- The `NoteResponse` class defines the structure of the response for the `create_note` route.\n- The `response_model` in the `@app.post` decorator is now correctly set to `NoteResponse`.\n- This ensures that the response from the `create_note` route matches the expected structure.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 2,
+    "notes": [
+      "  self-check found an error: KeyError: 'type'",
+      "  asking Krama to fix it (try 2 of 3)...",
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-tasks-filter",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Define a list of tasks in memory.\n2. Create a FastAPI app.\n3. Define a GET endpoint `/tasks` that returns all tasks or filtered by `done`.\n4. Use query parameters to filter tasks based on their `done` status.\n\nCode:\n```python\nfrom fastapi import FastAPI, Query\nfrom typing import List, Dict\n\napp = FastAPI()\n\ntasks = [\n    {\"id\": 1, \"title\": \"write\", \"done\": True},\n    {\"id\": 2, \"title\": \"test\", \"done\": False},\n    {\"id\": 3, \"title\": \"ship\", \"done\": False}\n]\n\n@app.get(\"/tasks\")\nasync def get_tasks(done: bool = Query(None)):\n    if done is None:\n        return tasks\n    else:\n        return [task for task in tasks if task[\"done\"] == done]\n```\n\nWhy:\n- The tasks are stored in a list of dictionaries for easy access and manipulation.\n- The FastAPI app is created to handle HTTP requests.\n- The `/tasks` endpoint returns all tasks if `done` is not provided, or filters tasks based on the `done` query parameter.\n- Query parameters are used to make the endpoint flexible, allowing filtering based on the `done` status.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-counter-put",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import FastAPI and create an instance of the app.\n2. Define a global variable to store the counter value.\n3. Create a GET endpoint to return the current counter value.\n4. Create a PUT endpoint to update the counter value with a new value from the request body.\n\nCode:\n```python\nfrom fastapi import FastAPI\n\napp = FastAPI()\ncounter = 0\n\n@app.get(\"/counter\")\ndef get_counter():\n    return {\"value\": counter}\n\n@app.put(\"/counter\")\ndef update_counter(new_value: int):\n    global counter\n    counter = new_value\n    return {\"value\": counter}\n```\n\nWhy:\n- The global variable `counter` is used to store the counter value in memory.\n- The GET endpoint `/counter` returns the current value of the counter.\n- The PUT endpoint `/counter` updates the counter with a new value provided in the request body and returns the updated value.",
+    "passed": false,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  },
+  {
+    "id": "api-whoami-header",
+    "kind": "fastapi",
+    "backend": "local",
+    "answer": "Plan:\n1. Import FastAPI and create an app instance.\n2. Define a GET endpoint at /whoami.\n3. Check for the X-User header in the request.\n4. Return JSON with the user's name or 401 if missing.\n\nCode:\n```python\nfrom fastapi import FastAPI, HTTPException, Request\n\napp = FastAPI()\n\n@app.get(\"/whoami\")\nasync def whoami(request: Request):\n    user = request.headers.get(\"X-User\")\n    if not user:\n        raise HTTPException(status_code=401, detail=\"User not provided\")\n    return {\"user\": user}\n```\n\nWhy:\n- The `FastAPI` import sets up the framework.\n- The `@app.get` decorator defines the endpoint.\n- `request.headers.get` safely retrieves the header value.\n- `HTTPException` is used to return a 401 status with a message if the header is missing.",
+    "passed": true,
+    "check": "passed",
+    "krama_tests": "skipped",
+    "tries": 1,
+    "notes": [
+      "  writing and running tests..."
+    ]
+  }
+]

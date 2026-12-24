@@ -1,0 +1,6 @@
+exam-grade             SOLVED agent:solved   steps  2 edits 1  33s
+exam-subtotal          SOLVED agent:solved   steps  2 edits 1  23s
+exam-unique            SOLVED agent:solved   steps  2 edits 1  26s
+exam-word-lengths      SOLVED agent:solved   steps  2 edits 1  27s
+exam-api-missing-user  SOLVED agent:solved   steps  3 edits 2  48s
+exam-freezing          SOLVED agent:solved   steps 11 edits 4  211s

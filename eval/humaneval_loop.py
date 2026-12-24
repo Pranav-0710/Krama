@@ -37,7 +37,7 @@ def main():
         question = REQUEST.format(prompt=task["prompt"])
         notes = []
         if mode == "plain":
-            answer, check_status, test_status = backend.chat(start_conversation(question)), "-", "-"
+            answer, check_status, test_status = backend.chat(start_conversation(question, backend.system)), "-", "-"
         else:
             # Like a real user's question: if the answer forgets an import
             # (such as `from typing import List`), the run check catches it.

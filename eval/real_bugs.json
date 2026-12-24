@@ -1,0 +1,86 @@
+{
+ "python-slugify": [
+  {
+   "path": "slugify/_legacy.py",
+   "start": 4547,
+   "end": 4551,
+   "new": ""
+  },
+  {
+   "path": "slugify/special.py",
+   "start": 453,
+   "end": 461,
+   "new": " in "
+  }
+ ],
+ "itsdangerous": [
+  {
+   "path": "src/itsdangerous/serializer.py",
+   "start": 14796,
+   "end": 14800,
+   "new": " is not "
+  },
+  {
+   "path": "src/itsdangerous/url_safe.py",
+   "start": 1913,
+   "end": 1916,
+   "new": " - "
+  }
+ ],
+ "python-dotenv": [
+  {
+   "path": "src/dotenv/parser.py",
+   "start": 4669,
+   "end": 4673,
+   "new": " != "
+  },
+  {
+   "path": "src/dotenv/main.py",
+   "start": 787,
+   "end": 791,
+   "new": " not in "
+  }
+ ],
+ "humanize": [
+  {
+   "path": "src/humanize/number.py",
+   "start": 4782,
+   "end": 4786,
+   "new": " not in "
+  },
+  {
+   "path": "src/humanize/number.py",
+   "start": 16747,
+   "end": 16750,
+   "new": " + "
+  }
+ ],
+ "cachetools": [
+  {
+   "path": "src/cachetools/_decorator.py",
+   "start": 6084,
+   "end": 6085,
+   "new": "2"
+  },
+  {
+   "path": "src/cachetools/func.py",
+   "start": 3189,
+   "end": 3193,
+   "new": " is not "
+  }
+ ],
+ "parse": [
+  {
+   "path": "parse/__init__.py",
+   "start": 20605,
+   "end": 20609,
+   "new": " not in "
+  },
+  {
+   "path": "parse/__init__.py",
+   "start": 27066,
+   "end": 27069,
+   "new": " - "
+  }
+ ]
+}

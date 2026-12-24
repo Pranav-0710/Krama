@@ -1,0 +1,11 @@
+fresh-min-index        SOLVED agent:solved   steps  2 edits 1  50s
+fresh-only-even        SOLVED agent:solved   steps  2 edits 1  30s
+fresh-initials         SOLVED agent:solved   steps  2 edits 1  35s
+fresh-countdown        SOLVED agent:solved   steps  4 edits 1  49s
+fresh-add-leap         SOLVED agent:solved   steps  2 edits 1  50s
+fresh-add-size         SOLVED agent:solved   steps  8 edits 5  169s
+fresh-add-clamp        SOLVED agent:solved   steps  2 edits 1  29s
+fresh-api-greet        SOLVED agent:solved   steps  3 edits 1  40s
+fresh-api-count        SOLVED agent:solved   steps  2 edits 1  28s
+fresh-discount         SOLVED agent:solved   steps  4 edits 2  40s
+qwen-7b-v6-heldout2: solved 10/10; average 52s per project

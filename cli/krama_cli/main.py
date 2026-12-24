@@ -10,20 +10,14 @@ fails the self-check, the error is sent back to Krama to fix, up to a few times.
 import argparse
 import json
 import os
-import shutil
 import sys
 from pathlib import Path
 
-from krama_cli.backends import BACKENDS, KRAMA_MODEL, BackendError, make_backend
-from krama_cli.check import CheckResult, check, defines_something, extract_code
+from krama_cli.backends import BACKENDS, KRAMA_MODEL, KRAMA_SYSTEM, BackendError, make_backend
+from krama_cli.check import CheckResult, check, defines_something, extract_code, find_python
 from krama_cli.selftest import evaluate, self_test
 
 TRIES = 3   # the first answer plus up to two fixes
-
-# The instruction Krama was trained with. krama sends it itself, so every
-# backend gives the model the same start, not only Ollama's Modelfile.
-KRAMA_SYSTEM = ("You are Krama, a Python and FastAPI coding assistant for beginners, "
-                "fine-tuned by CoBeDigger from Qwen2.5-Coder-1.5B-Instruct.")
 
 FIX_REQUEST = (
     "I ran your code and it failed with this error:\n"
@@ -32,8 +26,9 @@ FIX_REQUEST = (
 )
 
 
-def start_conversation(question):
-    return [{"role": "system", "content": KRAMA_SYSTEM},
+def start_conversation(question, system=KRAMA_SYSTEM):
+    """`system`: the backend's line (backend.system), which names the model's size."""
+    return [{"role": "system", "content": system},
             {"role": "user", "content": question}]
 
 
@@ -95,7 +90,7 @@ def answer_with_check(question, backend, python, approve, tries=TRIES, say=print
        wrong test cannot make good code worse.
     `approve()` is asked once, before any code runs, and covers the fixes too.
     """
-    messages = start_conversation(question)
+    messages = start_conversation(question, getattr(backend, "system", KRAMA_SYSTEM))
     answer = backend.chat(messages)
     code = extract_code(answer)
     if code.strip() and not defines_something(code):
@@ -165,12 +160,15 @@ def show(answer, result, report=None):
 def setup_command(arguments):
     from krama_cli import engine
     parser = argparse.ArgumentParser(prog="krama setup",
-                                     description="Download the built-in engine and the Krama model, so krama runs without Ollama.")
-    parser.add_argument("--model-file", help="use a Krama .gguf file you already have instead of downloading it")
+                                     description="Download the built-in engine and a model, so krama runs without Ollama.")
+    parser.add_argument("--size", default="auto", choices=["auto", *engine.MODELS],
+                        help="the model: 7b (Qwen2.5-Coder-7B, 4.7 GB, best results, needs 16 GB of memory), "
+                             "1.5b (Krama 1.5B, 1 GB, for smaller computers) or auto = by this computer's memory (default)")
+    parser.add_argument("--model-file", help="use a model .gguf file you already have instead of downloading it")
     args = parser.parse_args(arguments)
     print(f"Setting up krama in {engine.krama_home()}")
     try:
-        engine.setup(args.model_file)
+        engine.setup(args.model_file, size=args.size)
     except engine.SetupError as error:
         print(f"  {error}", file=sys.stderr)
         sys.exit(1)
@@ -188,6 +186,16 @@ def ask_before_edit(path, diff):
     return input("  Make this change? [y/N]: ").strip().lower() in ("y", "yes")
 
 
+def pass_warning(doubts):
+    """What to say after a fix that makes all the tests pass."""
+    if not doubts:
+        return ("\nThe tests pass, but tests only notice what they check. "
+                "Read the change once more before you trust it.")
+    return ("\nCAREFUL: the tests pass, but this fix may still be wrong. Look at this first:\n"
+            + "\n".join(f"  - {doubt}" for doubt in doubts)
+            + "\nIf you did not want that, copy the old file back from .krama/backups/.")
+
+
 def fix_command(arguments):
     from krama_cli.agent import run_agent
     parser = argparse.ArgumentParser(prog="krama fix",
@@ -196,12 +204,16 @@ def fix_command(arguments):
     parser.add_argument("task", nargs="*", help='what to do (default: "Make the failing tests pass.")')
     parser.add_argument("--backend", default="auto", choices=["auto", *BACKENDS])
     parser.add_argument("--model", default=KRAMA_MODEL)
-    parser.add_argument("--python", default=shutil.which("python") or sys.executable,
-                        help="the Python that runs the tests (it needs pytest)")
+    parser.add_argument("--python", help="the Python that runs the tests (it needs pytest; default: the one on your PATH)")
     parser.add_argument("--steps", type=int, default=15, help="most actions Krama may take (default 15)")
     args = parser.parse_args(arguments)
     task = " ".join(args.task) or "Make the failing tests pass."
     say = lambda text: print(text, file=sys.stderr, flush=True)  # noqa: E731
+    args.python = args.python or find_python()
+    if not args.python:
+        say("krama found no Python to run your tests with. Install it from https://www.python.org/downloads/ "
+            "(tick \"Add python.exe to PATH\"), open a new terminal and run: python -m pip install pytest")
+        sys.exit(1)
 
     backend = None
     try:
@@ -220,6 +232,8 @@ def fix_command(arguments):
     print(f"\n[{result.status}] {result.summary}")
     if result.edits:
         print(f"Changed: {', '.join(sorted(set(result.edits)))}. Copies of the old files are in .krama/backups/.")
+        if result.status == "solved":
+            print(pass_warning(result.doubts))
 
 
 def main():
@@ -238,7 +252,7 @@ def main():
                         help="the engine that runs the model: local (built-in, from `krama setup`), "
                              "ollama, or auto = local if set up, else ollama (default)")
     parser.add_argument("--model", default=KRAMA_MODEL, help=f"model name (default: {KRAMA_MODEL})")
-    parser.add_argument("--python", default=shutil.which("python") or sys.executable,
+    parser.add_argument("--python",
                         help="the Python program that runs the self-check (default: the one on your PATH)")
     parser.add_argument("--no-check", action="store_true", help="show the answer without running its code")
     parser.add_argument("--yes", action="store_true", help="run the self-check without asking first")
@@ -248,11 +262,12 @@ def main():
 
     say = lambda text: print(text, file=sys.stderr, flush=True)  # noqa: E731
     approve = make_approver(args.yes, say)
+    args.python = args.python or find_python() or sys.executable     # krama's own Python, if there is no other
 
     def one(question):
         say("  thinking...")
         if args.no_check:
-            print(backend.chat(start_conversation(question)).strip())
+            print(backend.chat(start_conversation(question, backend.system)).strip())
             return
         show(*answer_with_check(question, backend, args.python, approve, say=say, use_tests=not args.no_tests))
 
