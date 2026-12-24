@@ -5,12 +5,13 @@ In a NEW private notebook with Accelerator = GPU T4 x2 and Internet = On, run ON
     LABEL = "cloud-long-v1"; BUGS = "--long-bugs"
     exec(open("/tmp/krama/kaggle/bench.py").read())
 Use Save Version > Save & Run All: Kaggle then runs it alone, and your computer can be off.
-BUGS is "--long-bugs", "--long-bugs-2" (12 others), "--new-bugs" or "" (the first six bugs).
+BUGS is "--long-bugs", "--long-bugs-2" (12 others), "--new-bugs" or "" (the first six bugs),
+or "--api-bugs" (12 bugs in two FastAPI projects).
 CODE = "a03b16d" (a commit) runs krama as it was then, on the same bugs: what did a change bring?
 CODE = "" is krama as it is now. For several runs in one notebook, repeat the last two lines.
 
 Nothing comes from your computer: the code comes from GitHub, the engine from llama.cpp's
-releases, the model from Hugging Face and the six projects from PyPI. Every download is
+releases, the model from Hugging Face and the projects from PyPI or GitHub. Every download is
 checked against a fingerprint. Each GPU gets its own engine and half of the projects.
 
 Do not compare these scores directly with a laptop's: krama has the same 20 minutes for a
@@ -56,6 +57,20 @@ SOURCES = {
 PACKAGES = ["pytest", "freezegun==1.5.5", "python-dateutil==4.0.0", "tzdata==2026.6",
             "text-unidecode==1.3", "click==8.5.1"]
 
+# The FastAPI projects, from GitHub: (its place there, tag, size, sha256). Their PyPI files have no tests.
+API_SOURCES = {
+    "fastapi-sso": ("tomasvotava/fastapi-sso", "0.23.0", 155687,
+                    "3ea160f7121b27dce86860833db06eef5834d69e3e5f391e25c4b0ec636c7e07"),
+    "fastapi-login": ("MushroomMaula/fastapi_login", "v1.10.3", 83616,
+                      "1673151ccba0afdf06fb665316da0d43b2105e9a6995b4ed3b7917b8c8a671f7"),
+}
+API_PACKAGES = ["pytest==9.2.0", "pytest-asyncio==1.5.0", "pytest-lazy-fixtures==1.4.1",
+                "fastapi==0.168.4", "starlette==1.11.2", "pydantic==2.14.4", "httpx==0.29.0",
+                "python-multipart==0.0.37", "email-validator==2.4.0",
+                "oauthlib==4.0.1", "passlib==1.9.6", "bcrypt==5.1.0",
+                "pyjwt[crypto]==2.15.1", "cryptography==51.0.1"]
+API = BUGS == "--api-bugs"
+
 
 def get_engine():
     for name, size, sha256 in GPU_ENGINE:
@@ -77,6 +92,13 @@ def get_model():
 
 
 def get_projects():
+    if API:
+        for name, (place, tag, size, sha256) in API_SOURCES.items():
+            file = Path("/tmp/downloads") / f"{name}-{tag}.tar.gz"
+            download(f"https://github.com/{place}/archive/refs/tags/{tag}.tar.gz", file, size, sha256)
+            with tarfile.open(file) as archive:
+                archive.extractall(PROJECTS / name, filter="data")
+        return
     for name, (version, sha256) in SOURCES.items():
         with urllib.request.urlopen(f"https://pypi.org/pypi/{name}/{version}/json", timeout=60) as reply:
             files = json.load(reply)["urls"]
@@ -111,10 +133,10 @@ def bench(*words):
 
 
 def main():
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *PACKAGES], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *(API_PACKAGES if API else PACKAGES)], check=True)
     get_projects()
     # First: do the projects behave here as on the laptop? Without that, a score means nothing.
-    checked = subprocess.run(bench("--check", *([BUGS] if BUGS.startswith("--long-bugs") else [])), cwd=REPO, text=True,
+    checked = subprocess.run(bench("--check", *([BUGS] if API or BUGS.startswith("--long-bugs") else [])), cwd=REPO, text=True,
                              env={**os.environ, "PYTHONPATH": str(REPO / "cli")}, stdout=subprocess.PIPE, check=True).stdout
     print(checked, flush=True)
     if "PROBLEM" in checked:
@@ -126,7 +148,7 @@ def main():
     if not gpus:
         raise SystemExit("No GPU: choose Accelerator = GPU T4 x2.")
     print("\n".join(gpus), flush=True)
-    names = list(SOURCES)
+    names = list(API_SOURCES if API else SOURCES)
     halves = [names[gpu::len(gpus)] for gpu in range(len(gpus))]
     running = [subprocess.Popen(bench(f"{LABEL}-gpu{gpu}", str(model), *([BUGS] if BUGS else []), *half),
                                 cwd=REPO, env=settings(gpu, server, model, krama))

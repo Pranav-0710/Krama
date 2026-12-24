@@ -16,6 +16,10 @@ repository: unpack each PyPI source file into FOLDER/<name>/ first.
     --long-bugs-2 (and --make-long-bugs-2) in place of --long-bugs: 12 other bugs of the same
     kinds (real_bugs_long2.json). krama was improved with the first 12, so these are the fair ones.
 
+    ... FOLDER --make-api-bugs                  12 bugs in two FastAPI projects (real_bugs_api.json): in each two
+    ... FOLDER --check --api-bugs                   of one line, two of two mistakes and two of lost lines
+    ... FOLDER LABEL MODEL --api-bugs           These projects come from GitHub: PyPI's files have no tests.
+
 --check proves each project passes as published and fails with its bug.
 Results: eval/results/real-<LABEL>.json, with every message krama and the model sent.
 """
@@ -37,7 +41,8 @@ from krama_cli.agent import is_test_file, run_agent, run_project_tests
 BUGS = Path(__file__).parent / "real_bugs.json"       # made by --make-bugs
 LONG_BUGS = Path(__file__).parent / "real_bugs_long.json"     # made by --make-long-bugs
 LONG_BUGS_2 = Path(__file__).parent / "real_bugs_long2.json"  # made by --make-long-bugs-2
-CHOICES = {"--new-bugs": BUGS, "--long-bugs": LONG_BUGS, "--long-bugs-2": LONG_BUGS_2}
+API_BUGS = Path(__file__).parent / "real_bugs_api.json"       # made by --make-api-bugs
+CHOICES = {"--new-bugs": BUGS, "--long-bugs": LONG_BUGS, "--long-bugs-2": LONG_BUGS_2, "--api-bugs": API_BUGS}
 
 # name: (version, test files left out, file, right code, buggy code).
 # Tests are left out when they start other programs (krama's limited process does
@@ -60,10 +65,18 @@ PROJECTS = {
               "spans.update((i, m.span(n + 1)) for", "spans.update((i, m.span(n)) for"),
 }
 
+# Real FastAPI projects. They have no bug of their own here, only made-up ones.
+# fastapi-users 15.0.5 was tried too: its tests take 61 seconds on a laptop, and krama stops them at 60.
+API_PROJECTS = {
+    "fastapi-sso": ("0.23.0", [], "fastapi_sso/__init__.py", None, None),
+    "fastapi-login": ("1.10.3", [], "fastapi_login/__init__.py", None, None),
+}
+EVERY_PROJECT = {**PROJECTS, **API_PROJECTS}
+
 
 def prepare(source, name, target, buggy=True, bug=None):
     """A copy of the project in `target`, with its bug, or the made-up `bug`. Returns {test path: text}."""
-    _, left_out, path, right, wrong = PROJECTS[name]
+    _, left_out, path, right, wrong = EVERY_PROJECT[name]
     top = next(p for p in (Path(source) / name).iterdir() if p.is_dir())
     shutil.copytree(top, target, ignore=shutil.ignore_patterns("__pycache__", "docs", "doc", "*.egg-info", ".github"))
     for test in left_out:
@@ -74,13 +87,13 @@ def prepare(source, name, target, buggy=True, bug=None):
                         encoding="utf-8")
     config = target / "pyproject.toml"          # some ask for coverage tools that are not installed
     if config.exists():
-        config.write_text(re.sub(r"(?m)^addopts\s*=.*\n", "", config.read_text(encoding="utf-8")), encoding="utf-8")
+        config.write_text(re.sub(r"(?ms)^addopts\s*=\s*(\[.*?^\]|[^\n]*)\n", "", config.read_text(encoding="utf-8")), encoding="utf-8")
     text = (target / path).read_text(encoding="utf-8")
-    assert text.count(right) == 1, f"{name}: the bug's place was found {text.count(right)} times"
+    assert right is None or text.count(right) == 1, f"{name}: the bug's place was found {text.count(right)} times"
     if bug:
         good = (target / bug["path"]).read_text(encoding="utf-8")
         (target / bug["path"]).write_bytes(with_changes(good, bug.get("changes", [bug])).encode("utf-8"))
-    elif buggy:
+    elif buggy and right:
         (target / path).write_text(text.replace(right, wrong), encoding="utf-8")
     return {p: p.read_bytes() for p in target.rglob("*.py") if is_test_file(p.relative_to(target))}
 
@@ -144,7 +157,7 @@ def make_bugs(source, name, many=2, seed=2026):
         prepare(source, name, project, buggy=False)
         clean = run_project_tests(project, sys.executable)
         assert clean.passed, name
-        package = Path(PROJECTS[name][2]).parent
+        package = Path(EVERY_PROJECT[name][2]).parent
         places = [(file.relative_to(project).as_posix(), bug) for file in sorted((project / package).rglob("*.py"))
                   for bug in possible_bugs(file.read_text(encoding="utf-8"))]
         chance.shuffle(places)
@@ -209,7 +222,7 @@ def make_long_bugs(source, name, seed=2027, used=()):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         project = Path(folder) / name
         prepare(source, name, project, buggy=False)
-        package = project / Path(PROJECTS[name][2]).parent
+        package = project / Path(EVERY_PROJECT[name][2]).parent
         texts = {file.relative_to(project).as_posix(): file.read_text(encoding="utf-8")
                  for file in sorted(package.rglob("*.py"))}
 
@@ -232,6 +245,14 @@ def make_long_bugs(source, name, seed=2027, used=()):
                     kept.append({"kind": kind, "path": path, "changes": changes})
                     break
     return kept
+
+
+def make_api_bugs(source, name):
+    """Two bugs of each kind: one line, two mistakes and lost lines."""
+    short = [{"kind": "one line", "path": bug["path"], "changes": [{key: bug[key] for key in ("start", "end", "new")}]}
+             for bug in make_bugs(source, name, 2, 2029)]
+    kept = short + make_long_bugs(source, name, 2029, short)
+    return kept + make_long_bugs(source, name, 2030, kept)
 
 
 def check_made(source, name, bugs):
@@ -296,14 +317,20 @@ def differences(published, project):
 def main():
     source, rest = sys.argv[1], sys.argv[2:]
     chosen = next((CHOICES[word] for word in rest if word in CHOICES), None)
-    if "--check" in rest and chosen in (LONG_BUGS, LONG_BUGS_2):
+    if "--check" in rest and chosen in (LONG_BUGS, LONG_BUGS_2, API_BUGS):
         made = json.loads(chosen.read_text(encoding="utf-8"))
-        names = [word for word in rest if not word.startswith("--")] or list(PROJECTS)
+        names = [word for word in rest if not word.startswith("--")] or list(made)
         with ThreadPoolExecutor(3) as pool:
             list(pool.map(lambda name: check_made(source, name, made[name]), names))
         return
     if rest[0] == "--check":
         check(source, rest[1:] or PROJECTS)
+        return
+    if rest[0] == "--make-api-bugs":
+        with ThreadPoolExecutor(3) as pool:
+            made = dict(zip(API_PROJECTS, pool.map(lambda name: make_api_bugs(source, name), API_PROJECTS)))
+        API_BUGS.write_text(json.dumps(made, indent=1), encoding="utf-8")
+        print({name: len(bugs) for name, bugs in made.items()})
         return
     if rest[0] == "--make-long-bugs-2":
         used = json.loads(LONG_BUGS.read_text(encoding="utf-8"))
@@ -321,8 +348,8 @@ def main():
         return
     from krama_cli.backends import make_backend
     rest = [word for word in rest if word not in CHOICES]
-    label, model, names = rest[0], rest[1], rest[2:] or list(PROJECTS)
     made = json.loads(chosen.read_text(encoding="utf-8")) if chosen else {}
+    label, model, names = rest[0], rest[1], rest[2:] or list(made or PROJECTS)
     jobs = [(name, bug) for name in names for bug in (made[name] if chosen else [None])]
     backend = make_backend("local", model, context=8192)
     records = []
