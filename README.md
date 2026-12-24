@@ -60,7 +60,7 @@ You don't need Python, Git or administrator rights. The line installs [uv](https
 | 16 GB or more | Qwen2.5-Coder-7B | 4.7 GB |
 | Less than 16 GB | Krama 1.5B | 1 GB |
 
-Run the same line again to update. If your internet drops, the download tries again by itself. If it gives up, run the line again and it goes on where it stopped.
+Run the same line again to update. If your internet drops, the download tries again by itself. If it gives up, run the line again and it goes on where it stopped. Still stuck? [Tell us](https://github.com/Pranav-0710/Krama/issues/new?template=feedback.yml).
 
 <details>
 <summary>Choose the model yourself, install by hand, or uninstall</summary>
@@ -186,7 +186,7 @@ We also trained our own 7B. The original did better in our tests, so Krama uses 
 
 ## Help make it better
 
-Krama gets better when people tell us where it fails. If it gave you a wrong answer or would not install, [open an issue](https://github.com/Pranav-0710/Krama/issues/new) and paste what you typed and what it said. Leave out anything private.
+Krama gets better when people tell us where it fails. If it gave you a wrong answer, felt slow or would not install, [fill in the short feedback form](https://github.com/Pranav-0710/Krama/issues/new?template=feedback.yml). You need a free GitHub account, and everyone can read what you write, so leave out anything private.
 
 To work on krama itself:
 

@@ -1,0 +1,85 @@
+name: Tell us how Krama did
+description: Something broke, an answer was wrong, it felt slow, or you have an idea.
+title: "Feedback: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying Krama! Only the first two questions are required. You don't need to be an expert.
+
+        **Everyone can read this page.** Please leave out passwords, keys, names and private code.
+
+  - type: dropdown
+    id: about
+    attributes:
+      label: What is it about?
+      options:
+        - It would not install or download
+        - It stopped with an error
+        - The answer was wrong
+        - "`krama fix` did not fix my code, or broke it"
+        - It was slow
+        - An idea
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: A sentence or two is enough.
+      placeholder: I asked for a function that sorts names, and it forgot the ones in capitals.
+    validations:
+      required: true
+
+  - type: textarea
+    id: typed
+    attributes:
+      label: What did you type?
+      description: Your question, or the command.
+      placeholder: krama "write a function that sorts names"
+
+  - type: textarea
+    id: said
+    attributes:
+      label: What did Krama say?
+      description: Copy it from the terminal and paste it here. For a long answer, the last part is the most useful.
+      render: text
+
+  - type: dropdown
+    id: slow
+    attributes:
+      label: Did anything feel slow?
+      multiple: true
+      options:
+        - The download
+        - Waiting for the first words
+        - Waiting for the whole answer and its checks
+        - "`krama fix`"
+        - Nothing
+
+  - type: dropdown
+    id: system
+    attributes:
+      label: Which computer do you have?
+      options:
+        - Windows 11
+        - Windows 10
+        - Mac with an Apple chip (M1 or newer)
+        - Mac with an Intel chip
+        - Linux
+        - Other, or I don't know
+
+  - type: dropdown
+    id: memory
+    attributes:
+      label: How much memory (RAM) does it have?
+      description: "Windows: Settings > System > About. Mac: Apple menu > About This Mac."
+      options:
+        - Less than 8 GB
+        - 8 GB
+        - 12 GB
+        - 16 GB
+        - More than 16 GB
+        - I don't know
