@@ -7,13 +7,23 @@ It works offline. Your questions and code never leave your computer.
 
 ## Install
 
-1. Install the `krama` command (needs [uv](https://docs.astral.sh/uv/)). From the root of this repository:
+1. Install [uv](https://docs.astral.sh/uv/), a small program that installs Python tools. In PowerShell on Windows:
 
-   ```sh
-   uv tool install ./cli
+   ```powershell
+   powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
 
-2. Set up the built-in engine. This downloads llama.cpp's ready-made engine for your computer (13-25 MB) and a model, once, and checks both against fixed fingerprints. No Ollama and no compiler are needed:
+   Then close PowerShell and open it again. (On macOS or Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`.)
+
+2. Install the `krama` command. You do not need Git, and uv brings its own Python:
+
+   ```powershell
+   uv tool install "krama-cli @ https://github.com/Pranav-0710/Krama/archive/refs/heads/main.zip#subdirectory=cli"
+   ```
+
+   If you have a copy of this repository, `uv tool install ./cli` in its main folder does the same.
+
+3. Set up the built-in engine. This downloads llama.cpp's ready-made engine for your computer (13-25 MB) and a model, once, and checks both against fixed fingerprints. No Ollama and no compiler are needed:
 
    ```sh
    krama setup
@@ -36,6 +46,18 @@ krama "write a function that returns the largest number in a list"
 ```
 
 Run `krama` on its own to keep asking questions; type `exit` to stop.
+
+### Fix a project's failing tests
+
+In your project's folder:
+
+```sh
+krama fix
+```
+
+Krama runs your tests, looks for the line that breaks them, shows you each change and asks `Make this change? [y/N]`. Nothing is changed unless you answer `y`, and the old files are kept in `.krama/backups/`. This needs your own Python with pytest (`python -m pip install pytest`). It works best with the 7B model, and it still misses bugs and makes mistakes, so read each change.
+
+### The self-check
 
 The self-check has two parts:
 

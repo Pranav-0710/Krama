@@ -23,6 +23,7 @@ the network in ways layer 2 does not spot.
 import ast
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -185,7 +186,29 @@ def clean_env():
     env = {name: value for name, value in os.environ.items() if name.upper() in SAFE_ENV_NAMES}
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    # numpy's maths library reserves memory for every processor core. On a computer with
+    # many cores that alone goes over MEMORY_LIMIT, and `import numpy` fails. One is enough.
+    env.update({name: "1" for name in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS")})
     return env
+
+
+def find_python():
+    """The first Python on the PATH that really runs, or None.
+
+    A new Windows computer has a `python` command that is only a sign saying
+    "get Python from the Microsoft Store", so finding the file is not enough.
+    """
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        python = folder and (shutil.which(os.path.join(folder, "python")) or shutil.which(os.path.join(folder, "python3")))
+        if not python:
+            continue
+        try:
+            if subprocess.run([python, "-c", "pass"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=TIME_LIMIT).returncode == 0:
+                return python
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return None
 
 
 _process_limit = {}   # python path -> 1 or 2, found once per run of krama

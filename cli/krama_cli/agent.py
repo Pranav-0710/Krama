@@ -87,6 +87,7 @@ LARGE_SCHEMA = {**STEP_SCHEMA, "properties": {**STEP_SCHEMA["properties"], "tool
 SKIP = {".git", ".krama", "__pycache__", ".venv", "venv", "node_modules", ".pytest_cache"}
 MAX_FILE_LINES = 300
 MAX_TEST_LINES = 40
+NO_PYTEST = "pytest is not installed."
 TEST_TIME_LIMIT = 60
 WINDOW_LINES = 120       # read_file with a line shows this many lines
 MOST_FOUND = 25          # find shows at most this many lines
@@ -193,7 +194,7 @@ def run_project_tests(project, python, changes=None, only=None):
         except OSError as error:
             return TestRun(False, f"the tests could not run ({error})")
     if "No module named pytest" in output:
-        return TestRun(False, "pytest is not installed. Install it with: python -m pip install pytest")
+        return TestRun(False, f"{NO_PYTEST} Install it with: python -m pip install pytest")
     lines = tidy_output(output, folder)
     counts = re.findall(r"(\d+) (?:failed|errors?)\b", lines[-1]) if lines else []
     passes = re.findall(r"(\d+) passed\b", lines[-1]) if lines else []
@@ -589,6 +590,8 @@ def run_agent(task, project, backend, python, approve, say=print, max_steps=15, 
 def work_on(task, tools, backend, max_steps, repair):
     project, python, say = tools.project, tools.python, tools.say
     at_start = tools.last_tests = tools.at_start = run_project_tests(project, python)
+    if at_start.output.startswith(NO_PYTEST):
+        return AgentResult("stopped", at_start.output, 0)     # without tests, the model would only guess
     log = []
     asked = 0
     deadline = time.monotonic() + LARGE_TIME_LIMIT if tools.large else float("inf")

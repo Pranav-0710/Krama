@@ -1,0 +1,118 @@
+# Can a stranger install krama and use it?
+#
+# GitHub lends a clean Windows computer for each job below. The jobs follow the
+# steps in cli/README.md and stop with a red cross at the first one that fails.
+
+name: Fresh computer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "cli/**"
+      - "!cli/README.md"
+      - ".github/workflows/install-test.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh-computer-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: powershell      # Windows PowerShell 5.1, the one every Windows computer has
+
+env:
+  KRAMA: krama-cli @ https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip#subdirectory=cli
+
+jobs:
+  own-tests:
+    name: krama's own tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install uv
+        run: irm https://astral.sh/uv/install.ps1 | iex
+      - name: Run the tests
+        run: uv run --no-project --python 3.12 --with ./cli --with pytest --with fastapi --with httpx python -m pytest -q cli/tests
+
+  small-computer:
+    name: No Python, small model
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      UV_PYTHON_PREFERENCE: only-managed     # do not use a Python that GitHub put on this computer
+    steps:
+      - name: Take Python away, as on a new computer
+        run: |
+          $sign = "$env:RUNNER_TEMP\store-sign"
+          New-Item -ItemType Directory $sign | Out-Null
+          Set-Content "$sign\python.bat" "@echo Python was not found; run without arguments to install from the Microsoft Store`r`n@exit /b 9009"
+          $kept = $env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path "$_\python.exe") -and -not (Test-Path "$_\python3.exe") }
+          "PATH=$sign;$($kept -join ';')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install uv
+        run: irm https://astral.sh/uv/install.ps1 | iex
+      - name: Install krama
+        run: uv tool install $env:KRAMA
+      - name: Is there really no Python?
+        run: |
+          python --version
+          if ($LASTEXITCODE -eq 0) { throw "this computer still has Python" }
+          exit 0
+      - name: krama setup
+        run: krama setup --size 1.5b
+      - name: Cut krama off from the internet
+        run: |
+          Set-NetFirewallProfile -All -Enabled True
+          $python = "$(uv tool dir)\krama-cli\Scripts\python.exe"
+          $base = & $python -c "import sys; print(sys._base_executable)"
+          $server = Get-ChildItem "$env:LOCALAPPDATA\krama\engine" -Recurse -Filter llama-server.exe
+          foreach ($program in $python, $base, $server.FullName) {
+            New-NetFirewallRule -DisplayName "block $program" -Direction Outbound -Program $program -Action Block | Out-Null
+          }
+          & $python -c "import urllib.request as u, sys`ntry: u.urlopen('https://github.com', timeout=15)`nexcept OSError as e: print('blocked:', e)`nelse: sys.exit('krama can still reach the internet')"
+          if ($LASTEXITCODE -ne 0) { throw "the internet is not blocked" }
+      - name: Ask a question, offline
+        run: |
+          $answer = krama --yes "write a function that returns the largest number in a list" | Out-String
+          $answer
+          if ($LASTEXITCODE -ne 0) { throw "krama stopped with an error" }
+          if ($answer -notmatch "ran without errors") { throw "the self-check did not pass" }
+
+  usual-computer:
+    name: 16 GB computer, big model, krama fix
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install uv
+        run: irm https://astral.sh/uv/install.ps1 | iex
+      - name: Install krama
+        run: uv tool install $env:KRAMA
+      - name: krama setup
+        run: |
+          $said = krama setup | Out-String
+          $said
+          if ($LASTEXITCODE -ne 0) { throw "krama setup failed" }
+          if ($said -notmatch "Qwen2.5-Coder-7B, because") { throw "krama did not pick the big model" }
+      - name: Fix a bug before pytest is installed
+        run: |
+          python -c "import pytest"
+          if ($LASTEXITCODE -eq 0) { python -m pip uninstall -y pytest }
+          $said = krama fix | Out-String
+          $said
+          if ($said -notmatch "pip install pytest") { throw "krama did not say that pytest is missing" }
+          exit 0
+      - name: Install pytest
+        run: python -m pip install pytest pywinpty     # pywinpty is only for the next step
+      - name: Fix a bug
+        run: python cli/tests/fix_by_keyboard.py
+      - name: Ask a question
+        run: |
+          $answer = krama --yes "write a function that returns the largest number in a list" | Out-String
+          $answer
+          if ($LASTEXITCODE -ne 0) { throw "krama stopped with an error" }
+          if ($answer -notmatch "ran without errors") { throw "the self-check did not pass" }

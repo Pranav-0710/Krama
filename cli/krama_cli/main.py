@@ -10,12 +10,11 @@ fails the self-check, the error is sent back to Krama to fix, up to a few times.
 import argparse
 import json
 import os
-import shutil
 import sys
 from pathlib import Path
 
 from krama_cli.backends import BACKENDS, KRAMA_MODEL, KRAMA_SYSTEM, BackendError, make_backend
-from krama_cli.check import CheckResult, check, defines_something, extract_code
+from krama_cli.check import CheckResult, check, defines_something, extract_code, find_python
 from krama_cli.selftest import evaluate, self_test
 
 TRIES = 3   # the first answer plus up to two fixes
@@ -205,12 +204,16 @@ def fix_command(arguments):
     parser.add_argument("task", nargs="*", help='what to do (default: "Make the failing tests pass.")')
     parser.add_argument("--backend", default="auto", choices=["auto", *BACKENDS])
     parser.add_argument("--model", default=KRAMA_MODEL)
-    parser.add_argument("--python", default=shutil.which("python") or sys.executable,
-                        help="the Python that runs the tests (it needs pytest)")
+    parser.add_argument("--python", help="the Python that runs the tests (it needs pytest; default: the one on your PATH)")
     parser.add_argument("--steps", type=int, default=15, help="most actions Krama may take (default 15)")
     args = parser.parse_args(arguments)
     task = " ".join(args.task) or "Make the failing tests pass."
     say = lambda text: print(text, file=sys.stderr, flush=True)  # noqa: E731
+    args.python = args.python or find_python()
+    if not args.python:
+        say("krama found no Python to run your tests with. Install it from https://www.python.org/downloads/ "
+            "(tick \"Add python.exe to PATH\"), open a new terminal and run: python -m pip install pytest")
+        sys.exit(1)
 
     backend = None
     try:
@@ -249,7 +252,7 @@ def main():
                         help="the engine that runs the model: local (built-in, from `krama setup`), "
                              "ollama, or auto = local if set up, else ollama (default)")
     parser.add_argument("--model", default=KRAMA_MODEL, help=f"model name (default: {KRAMA_MODEL})")
-    parser.add_argument("--python", default=shutil.which("python") or sys.executable,
+    parser.add_argument("--python",
                         help="the Python program that runs the self-check (default: the one on your PATH)")
     parser.add_argument("--no-check", action="store_true", help="show the answer without running its code")
     parser.add_argument("--yes", action="store_true", help="run the self-check without asking first")
@@ -259,6 +262,7 @@ def main():
 
     say = lambda text: print(text, file=sys.stderr, flush=True)  # noqa: E731
     approve = make_approver(args.yes, say)
+    args.python = args.python or find_python() or sys.executable     # krama's own Python, if there is no other
 
     def one(question):
         say("  thinking...")
