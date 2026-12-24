@@ -44,6 +44,8 @@ Krama runs your tests, looks for the line that breaks them, shows you each chang
 
 ### The self-check
 
+In a terminal, the answer appears while Krama writes it, and the self-check runs after that. Until the last line says what the check found, the code is not checked yet. If krama corrects its code, it prints the new answer and says to use that one. When the output goes to a file or another program, only the final answer is written.
+
 The self-check has two parts:
 
 1. **Does it run?** krama runs the code. If it crashes, Krama gets the error and tries again (up to two more times).

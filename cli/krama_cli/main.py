@@ -1,4 +1,4 @@
-"""krama: ask the Krama tutor a question; it checks its own code before showing it.
+"""krama: ask the Krama tutor a question; it shows the answer, then checks its own code.
 
     krama "write a function that reverses a string"     one question
     krama                                                keep asking until you type "exit"
@@ -77,7 +77,24 @@ def make_approver(yes_flag, say):
 TEST_FIX_REQUEST = "{feedback}\nIf your code is wrong, fix it. Answer again with Plan, Code and Why."
 
 
-def answer_with_check(question, backend, python, approve, tries=TRIES, say=print, use_tests=True):
+class LivePrinter:
+    """Prints an answer while the model writes it. `text` is what is on the screen so far."""
+
+    def __init__(self):
+        self.text = ""
+
+    def __call__(self, piece):
+        if not self.text:
+            piece = piece.lstrip()            # no empty lines above the answer
+        self.text += piece
+        print(piece, end="", flush=True)
+
+    def end(self):
+        if self.text and not self.text.endswith("\n"):
+            print(flush=True)
+
+
+def answer_with_check(question, backend, python, approve, tries=TRIES, say=print, use_tests=True, live=None):
     """Ask, check the code, test it, and ask for fixes.
 
     Returns (answer, check result, test report or None).
@@ -89,14 +106,22 @@ def answer_with_check(question, backend, python, approve, tries=TRIES, say=print
        more of the same tests; otherwise the earlier answer is kept, so a
        wrong test cannot make good code worse.
     `approve()` is asked once, before any code runs, and covers the fixes too.
+    `live`, if given, is a LivePrinter: it shows the first answer while it is written.
+    Fixes are not shown that way, because krama may turn them down.
     """
     messages = start_conversation(question, getattr(backend, "system", KRAMA_SYSTEM))
-    answer = backend.chat(messages)
+    if live is None:
+        answer = backend.chat(messages)
+    else:
+        answer = backend.chat(messages, on_text=live)
+        live.end()
     code = extract_code(answer)
     if code.strip() and not defines_something(code):
         return answer, CheckResult("skipped", "a short example, so it was not run"), None
     if code.strip() and not approve():
         return answer, CheckResult("skipped", "not run, because it needs your OK (answer y, or add --yes)"), None
+    if live is not None and code.strip():
+        say("\n  not checked yet: running the code...")
     result = check(code, python)
     report = None
 
@@ -136,8 +161,14 @@ def answer_with_check(question, backend, python, approve, tries=TRIES, say=print
     return answer, result, report
 
 
-def show(answer, result, report=None):
-    print(answer.strip())
+def show(answer, result, report=None, on_screen=""):
+    """Print the answer and what the checks found. `on_screen`: the answer the user already
+    saw while it was written. It is not printed twice, but a corrected one is."""
+    if not on_screen:
+        print(answer.strip())
+    elif answer.strip() != on_screen.strip():
+        print("\n[Krama corrected its code. Use this answer, not the one above.]\n")
+        print(answer.strip())
     print()
     if result.status == "passed" and report is not None and report.status != "skipped":
         print(f"[self-check: the code ran without errors, and {report.message}.]")
@@ -266,10 +297,20 @@ def main():
 
     def one(question):
         say("  thinking...")
+        # Someone is watching: show the words as they come. Into a file or another program
+        # goes only the final answer.
+        live = LivePrinter() if sys.stdout.isatty() else None
         if args.no_check:
-            print(backend.chat(start_conversation(question, backend.system)).strip())
+            messages = start_conversation(question, backend.system)
+            if live is None:
+                print(backend.chat(messages).strip())
+            else:
+                backend.chat(messages, on_text=live)
+                live.end()
             return
-        show(*answer_with_check(question, backend, args.python, approve, say=say, use_tests=not args.no_tests))
+        result = answer_with_check(question, backend, args.python, approve, say=say,
+                                   use_tests=not args.no_tests, live=live)
+        show(*result, on_screen=live.text if live else "")
 
     backend = None
     try:

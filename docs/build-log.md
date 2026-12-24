@@ -439,6 +439,9 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
   - Writing it found two problems, both fixed. On a new Windows computer `python` is only a sign for the Microsoft Store, and krama ran its checks with that. And numpy did not load inside krama's 512 MB limit on a computer with many processor cores.
   - Second run, the same day, with the one-line installers (`install.ps1`, `install.sh`): all five computers passed. New were macOS and Linux with the 1.5B, one question each.
   - GitHub's computers run Windows Server, with a very fast connection. A normal home Windows 11 computer has not been tried yet.
+- 2026-12-24, showing the answer while it is written. The first people who tried krama liked it but said it took some time. krama used to print nothing until every check was done.
+  - Same laptop, one question each, from pressing Enter (starting the engine included). "Count the vowels", 7B: first words after 21 seconds, checks done after 84. 1.5B: first words after 7 seconds, done after 20. The total time did not change; before, the first words came at the end.
+  - Seen on the way: on a FastAPI question the 1.5B wrote three bad tests for an answer that ran, and spent about 27 more seconds on them.
 
 ## Not yet verified
 
