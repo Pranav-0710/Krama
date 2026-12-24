@@ -140,6 +140,7 @@ def download(url, destination, size, sha256, say=print):
                     have = 0                     # the server ignored "resume"; start again
                 with open(partial, "ab" if have else "wb") as out:
                     shown = -1
+                    step = 2 if size > 2e9 else 10       # a slow 4.7 GB download should not look stuck
                     while True:
                         block = response.read(1 << 20)
                         if not block:
@@ -147,8 +148,8 @@ def download(url, destination, size, sha256, say=print):
                         out.write(block)
                         have += len(block)
                         percent = have * 100 // size
-                        if percent // 10 != shown:
-                            shown = percent // 10
+                        if percent // step != shown:
+                            shown = percent // step
                             say(f"    {destination.name}: {min(percent, 100)}%")
         except (urllib.error.URLError, OSError) as error:
             raise SetupError(f"Download of {destination.name} stopped ({error}). "

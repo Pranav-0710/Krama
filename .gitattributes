@@ -1,0 +1,7 @@
+# The one-line installer downloads this repository as a zip. It only needs cli/,
+# so leave the big folders out of that zip. (git clone still gets everything.)
+brand/ export-ignore
+data/ export-ignore
+eval/results/ export-ignore
+# Shell scripts must keep Unix line endings, or they do not run on macOS and Linux.
+*.sh text eol=lf

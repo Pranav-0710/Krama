@@ -10,7 +10,7 @@ What it does:
 Kaggle settings needed: Accelerator = GPU T4 x2, Internet = On.
 Safe to stop and run again: it carries on from the last saved checkpoint.
 
-The settings below are the ones agreed in README.md. Do not change them
+The settings below are the ones agreed in docs/build-log.md. Do not change them
 casually: the exam results are only comparable if they stay fixed.
 """
 
@@ -23,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-# ---------------- settings (from README.md) ----------------
+# ---------------- settings (from docs/build-log.md) ----------------
 BASE = "Qwen/Qwen2.5-Coder-1.5B-Instruct"   # Apache 2.0 licence
 # Round 2 names the maker here: round 1's 15 identity examples alone did not
 # teach Krama who made it. The Modelfile's SYSTEM line must match this one.

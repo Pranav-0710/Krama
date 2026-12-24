@@ -7,35 +7,20 @@ It works offline. Your questions and code never leave your computer.
 
 ## Install
 
-1. Install [uv](https://docs.astral.sh/uv/), a small program that installs Python tools. In PowerShell on Windows:
+Use the one line in the [main README](../README.md#install). It does these three steps for you:
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"
-   ```
+1. Installs [uv](https://docs.astral.sh/uv/), if you do not have it. uv brings its own Python.
+2. Installs the `krama` command. From a copy of this repository, `uv tool install ./cli` does the same.
+3. Runs `krama setup`, which downloads llama.cpp's ready-made engine (13-25 MB) and a model, once, and checks both against fixed fingerprints.
 
-   Then close PowerShell and open it again. (On macOS or Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`.)
+The model depends on your computer's memory:
 
-2. Install the `krama` command. You do not need Git, and uv brings its own Python:
+- 16 GB or more (krama counts 14 GB and up, since a 16 GB computer reports a little less): Qwen2.5-Coder-7B, 4.7 GB.
+- Less: the Krama 1.5B model, 986 MB.
 
-   ```powershell
-   uv tool install "krama-cli @ https://github.com/Pranav-0710/Krama/archive/refs/heads/main.zip#subdirectory=cli"
-   ```
+`krama setup --size 1.5b` or `--size 7b` chooses one yourself. Already have the model file? `krama setup --model-file path/to/the-model.gguf` uses it instead of downloading it again (either model).
 
-   If you have a copy of this repository, `uv tool install ./cli` in its main folder does the same.
-
-3. Set up the built-in engine. This downloads llama.cpp's ready-made engine for your computer (13-25 MB) and a model, once, and checks both against fixed fingerprints. No Ollama and no compiler are needed:
-
-   ```sh
-   krama setup
-   ```
-
-   The model depends on your computer's memory:
-   - 16 GB or more (krama counts 14 GB and up, since a 16 GB computer reports a little less): Qwen2.5-Coder-7B, 4.7 GB. It solved 39 of krama's 40 agent test projects, more than any Krama model.
-   - Less: the Krama 1.5B model, 986 MB.
-
-   `krama setup --size 1.5b` or `--size 7b` chooses one yourself. Already have the model file? `krama setup --model-file path/to/the-model.gguf` uses it instead of downloading it again (either model).
-
-   Prefer Ollama? Skip `krama setup` and run `ollama pull hf.co/CoBeDigger/krama-coder-1.5b` instead. krama uses the built-in engine when it is set up, and Ollama otherwise (`--backend local` or `--backend ollama` chooses one).
+Prefer Ollama? Skip `krama setup` and run `ollama pull hf.co/CoBeDigger/krama-coder-1.5b` instead. krama uses the built-in engine when it is set up, and Ollama otherwise (`--backend local` or `--backend ollama` chooses one).
 
 Files go in `%LOCALAPPDATA%\krama` on Windows, `~/Library/Application Support/krama` on macOS and `~/.local/share/krama` on Linux.
 
@@ -76,7 +61,7 @@ Treat a failed test as "look here", not as proof, and a passed test as a start, 
 
 The last line can also say `self-check FAILED` (the code still crashes after three tries; the error is shown) or `self-check skipped` with the reason (for example FastAPI is not installed, or the code deletes files).
 
-Options: `--no-check` shows the answer without running it, `--yes` runs the self-check without asking, `--backend ollama` picks the engine (Ollama is the only one so far), `--model NAME` uses another model, and `--python PATH` picks the Python that runs the check (by default, the `python` on your PATH, so the libraries in your project are found).
+Options: `--no-check` shows the answer without running it, `--yes` runs the self-check without asking, `--backend ollama` picks the engine, `--model NAME` uses another model, and `--python PATH` picks the Python that runs the check (by default, the `python` on your PATH, so the libraries in your project are found).
 
 ## Safety
 

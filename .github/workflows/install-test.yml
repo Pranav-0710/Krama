@@ -1,7 +1,7 @@
 # Can a stranger install krama and use it?
 #
-# GitHub lends a clean Windows computer for each job below. The jobs follow the
-# steps in cli/README.md and stop with a red cross at the first one that fails.
+# GitHub lends a clean computer for each job below. The jobs install krama with the
+# one line from README.md and stop with a red cross at the first step that fails.
 
 name: Fresh computer
 
@@ -11,6 +11,7 @@ on:
     paths:
       - "cli/**"
       - "!cli/README.md"
+      - "install.*"
       - ".github/workflows/install-test.yml"
 
 permissions:
@@ -25,7 +26,8 @@ defaults:
     shell: powershell      # Windows PowerShell 5.1, the one every Windows computer has
 
 env:
-  KRAMA: krama-cli @ https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip#subdirectory=cli
+  KRAMA_SOURCE: https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip      # this version, not main
+  INSTALLER: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/install
 
 jobs:
   own-tests:
@@ -44,6 +46,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     env:
+      KRAMA_SIZE: 1.5b
       UV_PYTHON_PREFERENCE: only-managed     # do not use a Python that GitHub put on this computer
     steps:
       - name: Take Python away, as on a new computer
@@ -53,17 +56,16 @@ jobs:
           Set-Content "$sign\python.bat" "@echo Python was not found; run without arguments to install from the Microsoft Store`r`n@exit /b 9009"
           $kept = $env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path "$_\python.exe") -and -not (Test-Path "$_\python3.exe") }
           "PATH=$sign;$($kept -join ';')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Install uv
-        run: irm https://astral.sh/uv/install.ps1 | iex
-      - name: Install krama
-        run: uv tool install $env:KRAMA
+      - name: Install krama with one line
+        run: |
+          powershell -ExecutionPolicy Bypass -c "irm $env:INSTALLER.ps1 | iex"
+          if ($LASTEXITCODE -ne 0) { throw "the installer failed" }
+          "$HOME\.local\bin" | Out-File $env:GITHUB_PATH -Append -Encoding utf8
       - name: Is there really no Python?
         run: |
           python --version
           if ($LASTEXITCODE -eq 0) { throw "this computer still has Python" }
           exit 0
-      - name: krama setup
-        run: krama setup --size 1.5b
       - name: Cut krama off from the internet
         run: |
           Set-NetFirewallProfile -All -Enabled True
@@ -88,11 +90,12 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
-      - name: Install uv
-        run: irm https://astral.sh/uv/install.ps1 | iex
-      - name: Install krama
-        run: uv tool install $env:KRAMA
-      - name: krama setup
+      - name: Install krama with one line
+        run: |
+          powershell -ExecutionPolicy Bypass -c "irm $env:INSTALLER.ps1 | iex"
+          if ($LASTEXITCODE -ne 0) { throw "the installer failed" }
+          "$HOME\.local\bin" | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Did it pick the big model?
         run: |
           $said = krama setup | Out-String
           $said
@@ -116,3 +119,27 @@ jobs:
           $answer
           if ($LASTEXITCODE -ne 0) { throw "krama stopped with an error" }
           if ($answer -notmatch "ran without errors") { throw "the self-check did not pass" }
+
+  mac-and-linux:
+    name: ${{ matrix.os }}, small model
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    env:
+      KRAMA_SIZE: 1.5b
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install krama with one line
+        run: |
+          set -o pipefail
+          curl -LsSf "$INSTALLER.sh" | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Ask a question
+        run: |
+          krama --yes "write a function that returns the largest number in a list" | tee answer.txt
+          grep -q "ran without errors" answer.txt
