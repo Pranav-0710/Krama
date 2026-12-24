@@ -24,9 +24,9 @@ Krama is a free coding helper for people learning **Python** and **FastAPI**. It
 Ask it a question, and it answers with a plan, the code, and why the code works. Point it at a project with a failing test, and it looks for the broken line, shows you the change, and waits for your yes. Either way it **runs the code before it calls it done**.
 
 <p align="center">
-  <a href="brand/krama-film.mp4"><img src="brand/krama-film-preview.webp" alt="Scenes from the Krama film" width="800"></a>
+  <a href="https://cdn.jsdelivr.net/gh/Pranav-0710/Krama@3418c12/brand/krama-film.mp4"><img src="brand/krama-film-preview.webp" alt="Scenes from the Krama film" width="800"></a>
   <br>
-  <a href="brand/krama-film.mp4">▶ Watch the film (43 seconds, with sound)</a>
+  <a href="https://cdn.jsdelivr.net/gh/Pranav-0710/Krama@3418c12/brand/krama-film.mp4">▶ Watch the film (43 seconds, with sound)</a>
 </p>
 
 ## Why Krama
