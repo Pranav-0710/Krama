@@ -60,7 +60,7 @@ You don't need Python, Git or administrator rights. The line installs [uv](https
 | 16 GB or more | Qwen2.5-Coder-7B | 4.7 GB |
 | Less than 16 GB | Krama 1.5B | 1 GB |
 
-Run the same line again to update. If the download stops, run it again and it goes on where it stopped.
+Run the same line again to update. If your internet drops, the download tries again by itself. If it gives up, run the line again and it goes on where it stopped.
 
 <details>
 <summary>Choose the model yourself, install by hand, or uninstall</summary>

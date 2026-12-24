@@ -11,12 +11,14 @@ The engine version is pinned: every user gets exactly the build that was tested.
 """
 
 import hashlib
+import http.client
 import json
 import os
 import platform
 import shutil
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -123,37 +125,101 @@ def sha256_of(path):
     return digest.hexdigest()
 
 
+WAITS = (2, 5, 15, 30, 60)   # seconds before each new try, when no more of the file arrives
+SPEAK_EVERY = 30             # seconds: say something this often, so a slow download does not look stuck
+
+
+class Progress:
+    """Says how far a download is, and about how long it still takes."""
+
+    def __init__(self, name, size, say):
+        self.name, self.size, self.say = name, size, say
+        self.step = 2 if size > 2e9 else 10
+        self.shown, self.spoke = -1, 0
+
+    def connected(self, have):
+        """A connection opened: measure the speed from here."""
+        self.began, self.start = time.monotonic(), have
+
+    def update(self, have):
+        now = time.monotonic()
+        percent = min(have * 100 // self.size, 100)
+        if percent // self.step == self.shown and now - self.spoke < SPEAK_EVERY:
+            return
+        self.shown, self.spoke = percent // self.step, now
+        self.say(f"    {self.name}: {percent}%{self.time_left(have, now - self.began)}")
+
+    def time_left(self, have, seconds):
+        if seconds < 5 or have <= self.start or have >= self.size:
+            return ""                                      # too early to tell, or done
+        left = (self.size - have) * seconds / (have - self.start)
+        return ", less than a minute left" if left < 60 else f", about {duration(left)} left"
+
+
+def duration(seconds):
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return f"{minutes} minute{'s' if minutes != 1 else ''}"
+    return f"{minutes // 60} h {minutes % 60} min"
+
+
+def fetch(url, partial, size, progress):
+    """One connection: add what arrives to `partial`, until the file is whole or the
+    connection ends. Raises OSError or HTTPException if the connection breaks."""
+    have = partial.stat().st_size if partial.exists() else 0
+    request = urllib.request.Request(url, headers={"User-Agent": "krama-setup"})
+    if have:
+        request.add_header("Range", f"bytes={have}-")
+    with urllib.request.urlopen(request, timeout=60) as response:
+        if have and response.status != 206:
+            have = 0                     # the server ignored "resume"; start again
+        progress.connected(have)
+        try:
+            out = open(partial, "ab" if have else "wb")
+        except OSError as error:
+            raise SetupError(f"Could not write {partial} ({error}).") from error
+        with out:
+            while block := response.read(1 << 20):
+                try:
+                    out.write(block)
+                    out.flush()
+                except OSError as error:                   # a full disk: trying again does not help
+                    raise SetupError(f"Could not write {partial} ({error}). "
+                                     "Is there enough free space on the disk?") from error
+                have += len(block)
+                progress.update(have)
+
+
 def download(url, destination, size, sha256, say=print):
-    """Download `url` to `destination`, resuming a broken download, then check it."""
+    """Download `url` to `destination`, then check it. If the connection drops, try again
+    and go on where it stopped. What has arrived is kept, also for the next `krama setup`."""
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(destination.name + ".part")
-    have = partial.stat().st_size if partial.exists() else 0
+    arrived = lambda: partial.stat().st_size if partial.exists() else 0  # noqa: E731
+    progress = Progress(destination.name, size, say)
+    most, failed = arrived(), 0           # `failed`: tries in a row that brought nothing new
 
-    if have < size:
-        request = urllib.request.Request(url, headers={"User-Agent": "krama-setup"})
-        if have:
-            request.add_header("Range", f"bytes={have}-")
+    while arrived() < size:
+        problem = "the connection closed early"
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                if have and response.status != 206:
-                    have = 0                     # the server ignored "resume"; start again
-                with open(partial, "ab" if have else "wb") as out:
-                    shown = -1
-                    step = 2 if size > 2e9 else 10       # a slow 4.7 GB download should not look stuck
-                    while True:
-                        block = response.read(1 << 20)
-                        if not block:
-                            break
-                        out.write(block)
-                        have += len(block)
-                        percent = have * 100 // size
-                        if percent // step != shown:
-                            shown = percent // step
-                            say(f"    {destination.name}: {min(percent, 100)}%")
-        except (urllib.error.URLError, OSError) as error:
-            raise SetupError(f"Download of {destination.name} stopped ({error}). "
-                             "Run `krama setup` again to continue where it stopped.") from error
+            fetch(url, partial, size, progress)
+        except urllib.error.HTTPError as error:
+            if error.code < 500 and error.code not in (408, 429):      # like 404: it will not get better
+                raise SetupError(f"Download of {destination.name} failed ({error}).") from error
+            problem = str(error)
+        except (OSError, http.client.HTTPException) as error:          # URLError is an OSError too
+            problem = str(error) or type(error).__name__
+        if arrived() >= size:
+            break
+        if arrived() > most:
+            most, failed = arrived(), 0
+        if failed == len(WAITS):
+            raise SetupError(f"Download of {destination.name} stopped at {arrived() * 100 // size}% ({problem}). "
+                             "Check your internet, then run `krama setup` again. It goes on where it stopped.")
+        say(f"    the download stopped ({problem}). Trying again in {WAITS[failed]} seconds...")
+        time.sleep(WAITS[failed])
+        failed += 1
 
     if sha256_of(partial) != sha256:
         partial.unlink()

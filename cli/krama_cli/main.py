@@ -8,6 +8,7 @@ fails the self-check, the error is sent back to Krama to fix, up to a few times.
 """
 
 import argparse
+import functools
 import json
 import os
 import sys
@@ -199,7 +200,7 @@ def setup_command(arguments):
     args = parser.parse_args(arguments)
     print(f"Setting up krama in {engine.krama_home()}")
     try:
-        engine.setup(args.model_file, size=args.size)
+        engine.setup(args.model_file, size=args.size, say=functools.partial(print, flush=True))   # no waiting in a log
     except engine.SetupError as error:
         print(f"  {error}", file=sys.stderr)
         sys.exit(1)
