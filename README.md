@@ -421,9 +421,13 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
     - Tried on known fixes: it warns about **2 of the 3** wrong ones. It warns about none of 81 right ones (5 made by krama, and the correct fixes of 36 bugs in real projects and of the 40 small projects). The rules were made while looking at those 3 wrong fixes, so on new ones it will probably catch fewer.
     - It cannot see the third one: the lines were already missing when krama started, so there is nothing to compare with.
     - It does not change which bugs are solved.
-- `krama fix` on real FastAPI projects, 2026-12-24, **not scored yet**:
+- `krama fix` on real FastAPI projects, 2026-12-24, plain 7B on Kaggle's GPUs, 29 minutes: **9 of 12** pass all the tests, and 8 of those are right:
   - Two add-ons for FastAPI from GitHub, both MIT: fastapi-sso 0.23.0 (sign in with Google and others) and fastapi-login 1.10.3 (login with tokens). Both are about login, and neither is a finished app.
   - Twelve new bugs picked by chance and not looked at (`eval/real_bugs_api.json`, `--api-bugs`): in each project two of one line, two of two mistakes and two of lost lines. This is also the first fair test of the CAREFUL warning.
+  - One line: 4 of 4. Lost lines: 4 of 4. Two mistakes: 1 of 4. That is only 12 bugs in two small login add-ons, so it does not show that krama is this good on every FastAPI project.
+  - Every passing fix was compared with the published code. 3 are the same code again. 5 are written differently but gave the same answers side by side: the 3 in the login check on 4,050 made-up requests, the key pair on 3 kinds of key, and the sign-in address on 5 kinds of return address (that fix is clumsy: it adds the code to the address a second time).
+  - The ninth differs a little. It behaves the same everywhere the library uses it, but gives an extra warning for other objects and crashes when called with nothing. The published code lets both through.
+  - The CAREFUL warning stayed silent on all 9: no false alarm on the 8 right ones, and it missed the small difference in the ninth. With no clearly wrong fix here, this says little about how many wrong ones it catches.
   - A limit found on the way: fastapi-users 15.0.5 was left out, because its 581 tests take 61 seconds on the laptop and krama stops tests at 60. krama also runs all the tests for every fix it tries, so projects with slow tests are out of reach for now.
 
 ## Not yet verified
