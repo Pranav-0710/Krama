@@ -22,6 +22,9 @@ more tests fail is undone.
 If krama stops without solving the task and its changes did not help the tests,
 it puts your files back as they were.
 
+When the tests pass, krama still looks for signs that the fix is wrong
+(doubts.py), because tests only notice what they check.
+
 Safety:
     - Every change is shown to you as a diff and needs your yes (default: no).
     - A copy of each file is saved in .krama/backups/ before it is changed.
@@ -42,6 +45,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from krama_cli.check import run_contained
+from krama_cli.doubts import find_doubts
 from krama_cli.locate import functions_in, is_large, suspects
 
 TOOLS = ["read_file", "replace_in_file", "create_file", "run_tests", "finish"]
@@ -99,6 +103,7 @@ class AgentResult:
     steps: int
     edits: list = field(default_factory=list)       # paths changed
     log: list = field(default_factory=list)         # one line per step
+    doubts: list = field(default_factory=list)      # why a fix that passes the tests may still be wrong
 
 
 def is_test_file(path):
@@ -369,6 +374,12 @@ class Tools:
                 full.write_bytes(content)
         self.edits.clear()
 
+    def changes(self):
+        """{path: (the text at the start, the text now)} of the changed files (not of new ones)."""
+        return {path: (content.decode("utf-8", errors="replace"),
+                       (self.project / path).read_text(encoding="utf-8", errors="replace"))
+                for path, content in self.originals.items() if content is not None and (self.project / path).exists()}
+
     def write_originals(self, folder):
         """Make `folder`, a copy of the project, as the project was before any change."""
         for path, content in self.originals.items():
@@ -569,6 +580,14 @@ def ask(backend, messages, keep=12, schema=STEP_SCHEMA):
 def run_agent(task, project, backend, python, approve, say=print, max_steps=15, repair=True):
     """Work on `task` in `project` until the tests pass, Krama stops, or steps run out."""
     tools = Tools(project, python, approve, say)
+    result = work_on(task, tools, backend, max_steps, repair)
+    if result.status == "solved" and tools.edits:
+        result.doubts = find_doubts(tools.changes())
+    return result
+
+
+def work_on(task, tools, backend, max_steps, repair):
+    project, python, say = tools.project, tools.python, tools.say
     at_start = tools.last_tests = tools.at_start = run_project_tests(project, python)
     log = []
     asked = 0

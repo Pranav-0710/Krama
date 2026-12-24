@@ -395,11 +395,32 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
     - Why two mistakes got worse: in itsdangerous an added piece of code helped a few tests, was kept, and led the search the wrong way. In cachetools the extra steps for adding lines used up the steps that found the fix before.
     - Two fixes pass every test and are still wrong. In python-dotenv, a script started from another folder no longer finds the `.env` file beside it. In itsdangerous, `derive_key` fails with a text key.
     - The version before was not run on the 12 new bugs, so it is not known if they are harder.
-  - Changed because of these scores (2026-12-24), **not scored yet**:
+  - Changed because of these scores (2026-12-24, scores below):
     - The search as it was before gets all its 15 steps back. Adding lines is now a last stage with its own 8 steps and 10 minutes, so a large project can take 30 minutes in all.
     - That stage works on a copy, first of the files as they were at the start. It replaces what the search left only if more tests pass.
     - One exception: when the test fails because a name was never set, adding lines to the likeliest code goes first.
     - `kaggle/bench.py` can run an older krama on the same bugs (`CODE`), to see if the 12 new bugs are harder.
+  - Scores of that change on Kaggle (2026-12-24, three runs, 1 h 46 min in all): **a small gain**.
+
+    | Bugs | krama | Tests pass | Really right |
+    |---|---|---|---|
+    | the 12 it was improved with | before adding lines | 5 of 12 | 5 |
+    | the same 12 | now | **7 of 12** | **6** |
+    | the 12 newer ones (the fair score) | before adding lines | 2 of 12 | 1 |
+    | the same 12 newer ones | now | **4 of 12** | **2** |
+
+    - The two mistakes bugs that were lost came back (4 of 6 on the old 12), and lost lines stayed at 3 of 6 there.
+    - The newer 12 are harder: the krama from before solves 2 of them, and 5 of the old 12.
+    - All 24 bugs together: 6 really right before, 8 now. That is too few bugs to be sure of the gain.
+    - Wrong fixes that pass every test went from 1 to 3 of the 24. Two are the same as last time (python-dotenv, itsdangerous `derive_key`). The new one, also in itsdangerous, ignores the signing algorithm that the user asks for. Each was proven by running it beside the published code.
+    - So a pass from `krama fix` on a large project is not proof: 3 of these 11 passing fixes are wrong.
+  - `krama fix` now says so (2026-12-24, `cli/krama_cli/doubts.py`). After every pass it reminds you to read the change. It also compares each changed function with how it was, without a model, and prints CAREFUL when:
+    - an input or variable that was used before is not used any more,
+    - an answer that was worked out before is now always the same,
+    - both sides of an `if` do the same thing.
+    - Tried on known fixes: it warns about **2 of the 3** wrong ones. It warns about none of 81 right ones (5 made by krama, and the correct fixes of 36 bugs in real projects and of the 40 small projects). The rules were made while looking at those 3 wrong fixes, so on new ones it will probably catch fewer.
+    - It cannot see the third one: the lines were already missing when krama started, so there is nothing to compare with.
+    - It does not change which bugs are solved.
 
 ## Not yet verified
 

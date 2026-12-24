@@ -332,11 +332,12 @@ def main():
             project = Path(folder) / name
             tests = prepare(source, name, project, bug=bug)
             prepare(source, name, Path(folder) / "published", buggy=False)
-            started, problem = time.monotonic(), ""
+            started, problem, doubts = time.monotonic(), "", []
             try:
                 result = run_agent("Make the failing tests pass.", project, recorder, sys.executable,
                                    approve=lambda path, diff: True, say=lambda text: None, max_steps=15)
                 status, steps, edits, log = result.status, result.steps, result.edits, result.log
+                doubts = getattr(result, "doubts", [])      # an older krama has none
             except Exception as error:                  # a crash is a result too
                 status, steps, edits, log = "crashed", len(recorder.calls), [], []
                 problem = f"{type(error).__name__}: {error}"[:400]
@@ -347,11 +348,11 @@ def main():
             solved = now.passed and now.passes >= good.passes      # tests that only skip now do not count
             left = differences(Path(folder) / "published", project)
         records.append({"id": name, "bug": bug, "solved": solved, "agent_status": status, "steps": steps, "edits": edits,
-                        "seconds": seconds, "log": log, "problem": problem, "left": left, "calls": recorder.calls})
+                        "seconds": seconds, "log": log, "problem": problem, "left": left, "doubts": doubts, "calls": recorder.calls})
         kind = (bug or {}).get("kind", "")
         same = " (same as published)" if solved and not left else ""
         print(f"{name:15} {kind:12} {'SOLVED' if solved else 'no    '}{same} agent:{status:8} steps {steps:2} edits {len(edits)} "
-              f"{seconds}s {problem}", flush=True)
+              f"{seconds}s {f'hints {len(doubts)} ' if doubts else ''}{problem}", flush=True)
         (Path(__file__).parent / "results" / f"real-{label}.json").write_text(json.dumps(records, indent=1), encoding="utf-8")
     backend.close()
     print(f"{label}: solved {sum(r['solved'] for r in records)}/{len(records)}")

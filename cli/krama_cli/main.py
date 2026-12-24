@@ -187,6 +187,16 @@ def ask_before_edit(path, diff):
     return input("  Make this change? [y/N]: ").strip().lower() in ("y", "yes")
 
 
+def pass_warning(doubts):
+    """What to say after a fix that makes all the tests pass."""
+    if not doubts:
+        return ("\nThe tests pass, but tests only notice what they check. "
+                "Read the change once more before you trust it.")
+    return ("\nCAREFUL: the tests pass, but this fix may still be wrong. Look at this first:\n"
+            + "\n".join(f"  - {doubt}" for doubt in doubts)
+            + "\nIf you did not want that, copy the old file back from .krama/backups/.")
+
+
 def fix_command(arguments):
     from krama_cli.agent import run_agent
     parser = argparse.ArgumentParser(prog="krama fix",
@@ -219,6 +229,8 @@ def fix_command(arguments):
     print(f"\n[{result.status}] {result.summary}")
     if result.edits:
         print(f"Changed: {', '.join(sorted(set(result.edits)))}. Copies of the old files are in .krama/backups/.")
+        if result.status == "solved":
+            print(pass_warning(result.doubts))
 
 
 def main():
