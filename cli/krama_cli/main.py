@@ -11,12 +11,13 @@ import argparse
 import functools
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 from krama_cli.backends import BACKENDS, KRAMA_MODEL, KRAMA_SYSTEM, BackendError, make_backend
 from krama_cli.check import CheckResult, check, defines_something, extract_code, find_python
-from krama_cli.selftest import evaluate, self_test
+from krama_cli.selftest import evaluate, is_endpoint_code, self_test
 
 TRIES = 3   # the first answer plus up to two fixes
 
@@ -78,8 +79,24 @@ def make_approver(yes_flag, say):
 TEST_FIX_REQUEST = "{feedback}\nIf your code is wrong, fix it. Answer again with Plan, Code and Why."
 
 
+MOST_NOTES = 3   # notes under "Why:". The 7B is asked for 2 or 3 and often writes more, which only costs time
+
+
+def after_the_notes(text):
+    """Where an answer goes past its last useful note under "Why:", or None."""
+    headings = [found for found in re.finditer(r"^[^\w\n]*Why\b[^\w\n]*\n", text, re.MULTILINE)
+                if text[:found.start()].count("```") % 2 == 0]              # not a comment in the code
+    if not headings:
+        return None
+    why = headings[0]
+    notes = list(re.finditer(r"^[ \t]*[-*\u2022\d]", text[why.end():], re.MULTILINE))
+    return why.end() + notes[MOST_NOTES].start() if len(notes) > MOST_NOTES else None
+
+
 class LivePrinter:
-    """Prints an answer while the model writes it. `text` is what is on the screen so far."""
+    """Prints an answer while the model writes it. `text` is what is on the screen so far.
+
+    It returns True, which stops the model, when the answer has enough notes."""
 
     def __init__(self):
         self.text = ""
@@ -87,12 +104,25 @@ class LivePrinter:
     def __call__(self, piece):
         if not self.text:
             piece = piece.lstrip()            # no empty lines above the answer
+        before = len(self.text)
         self.text += piece
-        print(piece, end="", flush=True)
+        end = after_the_notes(self.text)
+        if end is not None:
+            self.text = self.text[:end]
+        print(self.text[before:], end="", flush=True)
+        return end is not None
 
     def end(self):
         if self.text and not self.text.endswith("\n"):
             print(flush=True)
+
+
+def fix_is_worth_it(code, backend):
+    """After failed tests, is a new try likely to be better? It takes the 7B up to a minute.
+
+    On saved wrong answers, the 7B repaired 6 of 7 plain functions and 0 of 7 FastAPI apps.
+    The 1.5B turned 1 wrong answer into a right one in 37 tries."""
+    return not getattr(backend, "small", False) and not is_endpoint_code(code)
 
 
 def answer_with_check(question, backend, python, approve, tries=TRIES, say=print, use_tests=True, live=None):
@@ -105,7 +135,8 @@ def answer_with_check(question, backend, python, approve, tries=TRIES, say=print
        krama runs them. If they clearly fail, the failures go back to Krama.
        A fix made because of tests is only kept if it still runs AND passes
        more of the same tests; otherwise the earlier answer is kept, so a
-       wrong test cannot make good code worse.
+       wrong test cannot make good code worse. Where such fixes do not help
+       (see fix_is_worth_it), the user gets the answer and the warning at once.
     `approve()` is asked once, before any code runs, and covers the fixes too.
     `live`, if given, is a LivePrinter: it shows the first answer while it is written.
     Fixes are not shown that way, because krama may turn them down.
@@ -114,8 +145,9 @@ def answer_with_check(question, backend, python, approve, tries=TRIES, say=print
     if live is None:
         answer = backend.chat(messages)
     else:
-        answer = backend.chat(messages, on_text=live)
+        backend.chat(messages, on_text=live)
         live.end()
+        answer = live.text
     code = extract_code(answer)
     if code.strip() and not defines_something(code):
         return answer, CheckResult("skipped", "a short example, so it was not run"), None
@@ -134,7 +166,7 @@ def answer_with_check(question, backend, python, approve, tries=TRIES, say=print
             if report is None:
                 say("  writing and running tests...")
                 report = self_test(question, code, backend, python)
-            if report.status != "failed":
+            if report.status != "failed" or not fix_is_worth_it(code, backend):
                 break
             say(f"  tests: {report.message}")
             request = TEST_FIX_REQUEST.format(feedback=report.feedback)
@@ -320,6 +352,7 @@ def main():
             one(" ".join(args.question))
             return
         print('Ask Krama a Python or FastAPI question. Type "exit" to stop.')
+        backend.warm_up()                            # the model loads while the user types
         while True:
             try:
                 question = input("\nyou> ").strip()

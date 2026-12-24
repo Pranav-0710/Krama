@@ -443,6 +443,23 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
   - Same laptop, one question each, from pressing Enter (starting the engine included). "Count the vowels", 7B: first words after 21 seconds, checks done after 84. 1.5B: first words after 7 seconds, done after 20. The total time did not change; before, the first words came at the end.
   - Seen on the way: on a FastAPI question the 1.5B wrote three bad tests for an answer that ran, and spent about 27 more seconds on them.
 - 2026-12-24, a download that breaks. If the connection closed early without an error, krama took the partial file for a finished one, saw the wrong fingerprint and deleted it, so 4.7 GB started from zero. Now it keeps the file, tries again by itself (it gives up after five tries in a row that bring nothing new) and says about how long is left.
+- 2026-12-24, faster answers. Old and new krama took turns on the same four questions, one run each. The first answer had the same code every time.
+
+  | Whole answer with checks, in seconds | 7B before | 7B now | 1.5B before | 1.5B now |
+  |---|---|---|---|---|
+  | count the vowels | 52 | 42 | 9 | 10 |
+  | palindrome | 39 | 37 | 10 | 10 |
+  | FastAPI: add an item | 173 * | 117 * | 22 | 15 |
+  | FastAPI: add and list notes | 145 * | 74 * | 26 | 15 |
+
+  \* Measured while other programs kept the laptop busy, so compare these only with each other. On a quieter laptop the old krama took 88 and 94 seconds. The new one was not timed there.
+
+  - In a chat (`krama` without a question) the model now loads while you type. After 15 seconds of typing, the 7B's first word came 0.5 seconds after Enter instead of 7.5.
+  - On the screen the answer stops after three notes under "Why". On 72 saved answers this cut 30, and never the code.
+  - The 7B stops after 3 tests instead of 5. On 40 saved answers both noticed 18 of the 19 wrong ones. 3 tests gave 2 false warnings on the 21 right ones, 5 tests gave 5.
+  - After failed tests, code is only rewritten where that helped. On 14 saved wrong answers (the exam's tasks, most written by the 1.5B) the 7B repaired 6 of 7 plain functions, from three different tasks, and 0 of 7 FastAPI apps. The 1.5B repaired 1 in 37 tries on HumanEval. Code that crashes still goes back to the model.
+  - Tried and dropped: telling the test writer the field names of classes. It then noticed 8 of 10 wrong FastAPI answers instead of 10, and one good answer was rewritten into a worse one that passed the tests.
+  - Fewer processor threads are not faster: 6, 8 and 12 were all slower than the 16 it uses.
 
 ## Not yet verified
 

@@ -3,7 +3,7 @@
 The import check (check.py) only proves the code runs. This step asks
 whether it does what the question asked:
 
-    1. Krama writes 3 to 5 one-line tests. It sees the question and only the
+    1. Krama writes a few one-line tests. It sees the question and only the
        NAMES of the functions and endpoints in its answer, not their code,
        so the tests come from what was asked, not from what was written.
        The reply is forced into a fixed JSON shape, so it can always be read.
@@ -28,11 +28,20 @@ from pathlib import Path
 
 from krama_cli.check import BLOCKED_DUNDERS, run_contained, unsafe_reason
 
-TESTS_SCHEMA = {
-    "type": "object",
-    "properties": {"tests": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 5}},
-    "required": ["tests"],
-}
+
+def tests_schema(most):
+    """The shape of the reply: at most `most` tests."""
+    return {
+        "type": "object",
+        "properties": {"tests": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": most}},
+        "required": ["tests"],
+    }
+
+
+# The 7B is stopped after 3 tests, because each one takes it several seconds. On 40 saved answers
+# the first 3 warned about 18 of 19 wrong ones, as all 5 did, and about 2 right ones instead of 5.
+# The 1.5B is fast and more of its tests are unusable, so it may write 5.
+MOST_TESTS, MOST_TESTS_SMALL = 3, 5
 
 TEST_REQUEST = """Write 3 to 5 short tests for this task. Test only what the task says and the examples it gives. Do not invent rules the task does not state. Do not write the solution.
 
@@ -135,7 +144,10 @@ class TestReport:
 
 
 def interface(code):
-    """The names in the code that tests may use: functions and endpoints."""
+    """The names in the code that tests may use: functions and endpoints.
+
+    The fields of classes are left out on purpose. With them the 7B's tests agreed with the
+    answer too easily: they noticed 8 of 10 wrong FastAPI answers instead of all 10."""
     lines = []
     for node in ast.parse(code).body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -189,6 +201,14 @@ def calls_missing_endpoint(tree, known):
     return False
 
 
+def looks_inside(tree):
+    """True if a test uses Python's hidden names, like `Item.__init__.__annotations__`. Such a
+    test asks how the code is written, not what it does, and small models get it wrong."""
+    names = [node.attr if isinstance(node, ast.Attribute) else node.id
+             for node in ast.walk(tree) if isinstance(node, (ast.Attribute, ast.Name))]
+    return any(name.startswith("__") and name.endswith("__") for name in names)
+
+
 def write_tests(question, code, backend):
     """Ask Krama for tests. Returns a list of test lines (possibly empty)."""
     from krama_cli.main import KRAMA_SYSTEM
@@ -198,7 +218,8 @@ def write_tests(question, code, backend):
     prompt = TEST_REQUEST.format(question=question, interface=names,
                                  client_note=CLIENT_NOTE if is_endpoint_code(code) else "")
     reply = backend.chat([{"role": "system", "content": getattr(backend, "system", KRAMA_SYSTEM)},
-                          {"role": "user", "content": prompt}], schema=TESTS_SCHEMA)
+                          {"role": "user", "content": prompt}],
+                         schema=tests_schema(MOST_TESTS_SMALL if getattr(backend, "small", False) else MOST_TESTS))
     try:
         tests = json.loads(reply)["tests"]
     except (ValueError, KeyError, TypeError):
@@ -215,7 +236,7 @@ def write_tests(question, code, backend):
         if (steps and len(steps) <= 4 and isinstance(steps[-1], ast.Assert)
                 and all(isinstance(step, (ast.Expr, ast.Assign, ast.Assert)) for step in steps)
                 and not unsafe_reason(tree) and not any(name in test for name in BLOCKED_DUNDERS)
-                and not calls_missing_endpoint(tree, known)):
+                and not looks_inside(tree) and not calls_missing_endpoint(tree, known)):
             kept.append(test)
     return kept
 

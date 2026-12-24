@@ -121,7 +121,8 @@ class Writer:
         self.streamed.append(on_text is not None)
         if on_text:
             for start in range(0, len(reply), 4):
-                on_text(reply[start:start + 4])
+                if on_text(reply[start:start + 4]):
+                    return reply[:start + 4]
         return reply
 
     def close(self):
@@ -171,3 +172,127 @@ def test_no_check_prints_the_answer_once(monkeypatch, capsys, terminal):
 def test_an_answer_without_code_is_not_called_unchecked(monkeypatch, capsys):
     out, err = ask(monkeypatch, capsys, Writer("A list holds items in order."))
     assert out.strip() == "A list holds items in order." and "not checked" not in err
+
+
+# ------------------------------------------------------------ no time wasted
+
+NOTES = "Code:\n```python\ndef add(a, b):\n    # Why:\n    return a + b\n```\n\nWhy:\n- One.\n- Two,\n  on two lines.\n- Three.\n"
+
+
+@pytest.mark.parametrize("size", [1, 4, 500])
+def test_the_model_is_stopped_after_three_notes(capsys, size):
+    live, text, stopped = main.LivePrinter(), NOTES + "- Four.\n- Five.\n", False
+    for start in range(0, len(text), size):
+        stopped = live(text[start:start + size])
+        if stopped:
+            break
+    assert stopped and live.text == NOTES
+    assert capsys.readouterr().out == NOTES
+
+
+@pytest.mark.parametrize("text", [
+    NOTES, NOTES + "\nTry it with your own numbers.\n",
+    "Plan:\n1. a\n2. b\n3. c\n4. d\n5. e\n\nCode:\n```python\nx = 1\n```\n",              # a long plan is fine
+    "Why:\n```python\n- a\n- b\n",
+    "A list keeps order. Why use one?\n- a\n- b\n- c\n- d\n- e\n",                        # not the "Why:" part
+])
+def test_nothing_else_is_cut(text):
+    live = main.LivePrinter()
+    assert not any([live(letter) for letter in text]) and live.text == text
+
+
+def test_a_stopped_answer_is_not_called_corrected(monkeypatch, capsys):
+    out, _ = ask(monkeypatch, capsys, Writer(GOOD + "\n- 2.\n- 3.\n- 4.\n- 5."), "--no-tests")
+    assert "- 3." in out and "- 4." not in out and "corrected" not in out
+
+
+def test_the_engine_stops_when_told_to(serve):
+    port, _ = serve(sse(word("a"), word("b"), word("c"), b"[DONE]"))
+    pieces = []
+
+    def two(text):
+        pieces.append(text)
+        return len(pieces) == 2
+    assert engine(port).chat([], on_text=two) == "ab"
+
+
+@pytest.mark.parametrize("model, small", [("krama-coder-1.5b-q4_k_m.gguf", True), (r"C:\1.5b\qwen2.5-coder-7b.gguf", False)])
+def test_which_model_is_small(model, small):
+    assert LlamaServerBackend(files=("server", model)).small is small
+    assert OllamaBackend().small
+
+
+def test_code_is_only_rewritten_after_failed_tests_where_that_helps():
+    from krama_cli.selftest import TestReport
+    api = GOOD.replace("```python\n", "```python\nfrom fastapi import FastAPI\napp = FastAPI()\n")
+    assert api != GOOD
+    for answer, small, asked in ((GOOD, True, 1), (GOOD, False, 2), (api, False, 1)):
+        backend = Writer(answer, answer)
+        backend.small = small
+        failed = TestReport("failed", "2 of 2 failed", [("assert add(1, 1) == 3", "fail", "")] * 2, "f", 0, ["assert add(1, 1) == 3"] * 2)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(main, "self_test", lambda *args: failed)
+            _, _, report = main.answer_with_check("q", backend, sys.executable, lambda: True, say=lambda text: None)
+        assert len(backend.streamed) == asked and report.status == "failed"       # the user is still told
+
+
+# ------------------------------------------------------------ loading early
+
+class Engine:
+    """A stand-in for the engine's process."""
+
+    def __init__(self):
+        self.code = None
+
+    def poll(self):
+        return self.code
+
+    def terminate(self):
+        self.code = 1
+
+    def wait(self, timeout=None):
+        return self.code
+
+
+def early(load):
+    backend = LlamaServerBackend(files=("server", "krama.gguf"))
+    backend.starts = 0
+
+    def start():
+        backend.starts += 1
+        backend.process = Engine()
+        load(backend)
+    backend.start = start
+    backend.post = lambda path, body: json.dumps({"choices": [{"message": {"content": "hi"}}]}).encode()
+    return backend
+
+
+def test_a_question_waits_for_the_early_start_and_does_not_start_twice():
+    gate = threading.Event()
+    backend = early(lambda backend: gate.wait(10))
+    backend.warm_up()
+    threading.Timer(0.2, gate.set).start()
+    assert backend.chat([]) == "hi" and backend.starts == 1
+    backend.close()
+
+
+def test_a_failed_early_start_is_tried_again_by_the_question():
+    def load(backend):
+        if backend.starts == 1:
+            backend.process = None
+            raise BackendError("no")
+    backend = early(load)
+    backend.warm_up()
+    assert backend.chat([]) == "hi" and backend.starts == 2
+    backend.close()
+
+
+def test_leaving_while_the_model_loads_stops_the_engine():
+    def load(backend):
+        while backend.process.poll() is None:
+            pass
+        raise BackendError("stopped while starting")
+    backend = early(load)
+    backend.warm_up()
+    backend.close()
+    assert backend.process.poll() == 1
