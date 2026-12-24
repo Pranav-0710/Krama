@@ -170,7 +170,7 @@ Krama is a **beta**. Please know this before you rely on it:
 
 - **It makes mistakes.** On larger projects, a few fixes passed every test and were still wrong. The `CAREFUL` warning catches some of these, not all.
 - **It knows Python and FastAPI.** It is not a general coding assistant.
-- **It takes time.** On a laptop, an answer from the 7B model with its checks can take two minutes.
+- **It takes time.** Krama shows its answer while it writes it, but on a laptop the 7B model with its checks can still need two minutes to finish.
 - **Big jobs are out of reach.** Bugs spread over several lines often beat it, and so do projects whose tests take longer than 60 seconds.
 - **The safety box is a guard, not a wall.** Krama limits the code it runs and refuses risky code, but read code before you use it. [How it works](cli/README.md#safety).
 

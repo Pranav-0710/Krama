@@ -2,11 +2,13 @@
 
 Every backend has the same small interface:
 
-    backend.chat(messages, schema=None) -> the model's reply as text
+    backend.chat(messages, schema=None, on_text=None) -> the model's reply as text
 
 `messages` is a list like [{"role": "user", "content": "..."}].
 `schema`, if given, is a JSON schema the reply must follow (used later by the
 agent, so its tool calls always have the right shape).
+`on_text`, if given, is called with each new piece of the reply while the model writes
+it, so the user can start reading. chat() still returns the whole reply at the end.
 
 There are two backends:
     local    the built-in llama.cpp engine (`krama setup`), no Ollama needed
@@ -16,6 +18,8 @@ change anything else.
 """
 
 import atexit
+import contextlib
+import http.client
 import json
 import os
 import socket
@@ -69,10 +73,54 @@ def gap_prompt(before, after):
     return f"<|fim_prefix|>{before}<|fim_suffix|>{after}<|fim_middle|>"
 
 
+def read_pieces(response, piece_of, on_text, engine):
+    """Read a reply that arrives line by line. Hands each new piece of text to `on_text`
+    and returns the whole reply. `piece_of(line)` gives (text, finished)."""
+    pieces = []
+    for line in response:
+        if not line.strip():
+            continue
+        try:
+            text, finished = piece_of(line)
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+            raise BackendError(f"{engine} sent a reply krama could not read.") from error
+        if text:
+            pieces.append(text)
+            on_text(text)
+        if finished:
+            return "".join(pieces)
+    raise BackendError(f"{engine} stopped before the answer was finished.")
+
+
+def ollama_piece(line):
+    """One line from Ollama: {"message": {"content": "..."}, "done": false}"""
+    data = json.loads(line)
+    if "error" in data:
+        raise BackendError(f"Ollama answered with an error: {data['error']}")
+    return data["message"]["content"], data.get("done", False)
+
+
+def server_piece(line):
+    """One line from llama-server: data: {"choices": [{"delta": {"content": "..."}}]}"""
+    name, _, value = line.decode("utf-8").partition(":")
+    value = value.strip()
+    if name == "error":
+        raise BackendError(f"The built-in engine answered with an error: {value}")
+    if name != "data":
+        return "", False                      # an empty comment line that keeps the connection open
+    if value == "[DONE]":
+        return "", True
+    data = json.loads(value)
+    if "error" in data:
+        raise BackendError(f"The built-in engine answered with an error: {data['error']}")
+    choices = data["choices"]                 # the last piece can have none, only counts
+    return (choices[0]["delta"].get("content") if choices else ""), False
+
+
 class Backend:
     name = "backend"
 
-    def chat(self, messages, schema=None):
+    def chat(self, messages, schema=None, on_text=None):
         raise NotImplementedError
 
     def fill(self, before, after, many=False):
@@ -99,11 +147,11 @@ class OllamaBackend(Backend):
             host = "http://" + host
         self.url = host.rstrip("/") + "/api/chat"
 
-    def chat(self, messages, schema=None):
+    def chat(self, messages, schema=None, on_text=None):
         body = {
             "model": self.model,
             "messages": messages,
-            "stream": False,
+            "stream": on_text is not None,
             # 0 = always pick the most likely next word, so answers stay steady.
             "options": {"temperature": 0},
         }
@@ -113,6 +161,8 @@ class OllamaBackend(Backend):
                                          headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(request, timeout=TIME_LIMIT) as response:
+                if on_text is not None:
+                    return read_pieces(response, ollama_piece, on_text, "Ollama")
                 raw = response.read()
         except urllib.error.HTTPError as error:
             if error.code == 404:
@@ -125,6 +175,8 @@ class OllamaBackend(Backend):
             if isinstance(error.reason, (TimeoutError, socket.timeout)):
                 raise BackendError(f"Ollama did not answer within {TIME_LIMIT} seconds.") from error
             raise BackendError("Could not reach Ollama. Start the Ollama app, then try again.") from error
+        except (OSError, http.client.HTTPException) as error:
+            raise BackendError("Lost contact with Ollama before the answer was finished.") from error
 
         try:
             return json.loads(raw)["message"]["content"]
@@ -223,14 +275,17 @@ class LlamaServerBackend(Backend):
             return ""
         return "Last lines of " + str(self.log_path) + ":\n" + "\n".join(text[-lines:])
 
-    def chat(self, messages, schema=None):
+    def chat(self, messages, schema=None, on_text=None):
         if self.process is None or self.process.poll() is not None:
             self.start()
-        body = {"messages": messages, "stream": False, "temperature": 0, "seed": 0,
+        body = {"messages": messages, "stream": on_text is not None, "temperature": 0, "seed": 0,
                 "max_tokens": self.MAX_REPLY}
         if schema is not None:
             body["response_format"] = {"type": "json_schema",
                                        "json_schema": {"name": "reply", "schema": schema}}
+        if on_text is not None:
+            with self.reply_to("/v1/chat/completions", body) as response:
+                return read_pieces(response, server_piece, on_text, "The built-in engine")
         raw = self.post("/v1/chat/completions", body)
         try:
             return json.loads(raw)["choices"][0]["message"]["content"]
@@ -239,12 +294,18 @@ class LlamaServerBackend(Backend):
 
     def post(self, path, body):
         """Send `body` to the running engine and return its raw answer."""
+        with self.reply_to(path, body) as response:
+            return response.read()
+
+    @contextlib.contextmanager
+    def reply_to(self, path, body):
+        """Send `body` to the running engine and hand over its answer, ready to be read."""
         request = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}",
                                          data=json.dumps(body).encode("utf-8"),
                                          headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(request, timeout=TIME_LIMIT) as response:
-                return response.read()
+                yield response
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace").strip()
             if "exceed_context_size" in detail:
@@ -252,7 +313,7 @@ class LlamaServerBackend(Backend):
             raise BackendError(f"The built-in engine answered with an error ({error.code}): {detail}") from error
         except (TimeoutError, socket.timeout) as error:
             raise BackendError(f"The built-in engine did not answer within {TIME_LIMIT} seconds.") from error
-        except urllib.error.URLError as error:
+        except (OSError, http.client.HTTPException) as error:      # URLError is an OSError too
             raise BackendError(f"Lost contact with the built-in engine.\n{self.log_tail()}") from error
 
     def close(self):
