@@ -438,10 +438,11 @@ Krama is an **offline coding tutor for beginners that checks its own code**. It 
   - The test installs krama on clean computers that GitHub lends. First run, on Windows, all passed: krama's 179 tests; a computer with no Python, the 1.5B and the internet blocked (one question, 16 s); a 16 GB computer with the 7B downloaded from Hugging Face, which fixed a small bug with `krama fix` (63 s).
   - Writing it found two problems, both fixed. On a new Windows computer `python` is only a sign for the Microsoft Store, and krama ran its checks with that. And numpy did not load inside krama's 512 MB limit on a computer with many processor cores.
   - Second run, the same day, with the one-line installers (`install.ps1`, `install.sh`): all five computers passed. New were macOS and Linux with the 1.5B, one question each.
-  - GitHub's computers run Windows Server, with a very fast connection. A normal home Windows 11 computer has not been tried yet.
+  - GitHub's computers run Windows Server, with a very fast connection. Later that day the public install line also worked on a home Windows 11 laptop.
 - 2026-12-24, showing the answer while it is written. The first people who tried krama liked it but said it took some time. krama used to print nothing until every check was done.
   - Same laptop, one question each, from pressing Enter (starting the engine included). "Count the vowels", 7B: first words after 21 seconds, checks done after 84. 1.5B: first words after 7 seconds, done after 20. The total time did not change; before, the first words came at the end.
   - Seen on the way: on a FastAPI question the 1.5B wrote three bad tests for an answer that ran, and spent about 27 more seconds on them.
+- 2026-12-24, a download that breaks. If the connection closed early without an error, krama took the partial file for a finished one, saw the wrong fingerprint and deleted it, so 4.7 GB started from zero. Now it keeps the file, tries again by itself (it gives up after five tries in a row that bring nothing new) and says about how long is left.
 
 ## Not yet verified
 
