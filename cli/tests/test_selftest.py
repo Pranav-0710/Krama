@@ -7,7 +7,7 @@ import json
 import sys
 
 from krama_cli import main
-from krama_cli.selftest import evaluate, self_test, write_tests
+from krama_cli.selftest import evaluate, interface, self_test, write_tests
 
 PYTHON = sys.executable
 
@@ -107,6 +107,7 @@ def test_write_tests_drops_unsafe_broken_and_wrong_endpoint_tests():
         "import os; assert os.system('dir') == 0",               # risky
         "assert (",                                              # broken
         "print('no assert here')",                               # not a test
+        "assert read.__annotations__ == {}",                      # looks at how the code is written
     ])
     assert write_tests("a counter app", COUNTER, backend) == ["assert client.get('/counter').status_code == 200"]
 
@@ -142,3 +143,21 @@ def test_tests_can_be_turned_off():
                                                     say=lambda text: None, use_tests=False)
     assert report is None
     assert backend.code_requests == 1
+
+
+def test_the_big_model_writes_fewer_tests_than_the_small_one():
+    asked = []
+
+    class Backend(FakeBackend):
+        def chat(self, messages, schema=None):
+            asked.append(schema["properties"]["tests"]["maxItems"])
+            return super().chat(messages, schema)
+    for small in (False, True):
+        backend = Backend([], SNAKE_TESTS)
+        backend.small = small
+        write_tests("q", SNAKE_RIGHT, backend)
+    assert asked == [3, 5]
+
+
+def test_the_test_writer_does_not_see_the_fields_of_a_class():
+    assert interface("class Note(BaseModel):\n    id: int\n    content: str = ''\n") == "- class Note"

@@ -49,7 +49,7 @@ In a terminal, the answer appears while Krama writes it, and the self-check runs
 The self-check has two parts:
 
 1. **Does it run?** krama runs the code. If it crashes, Krama gets the error and tries again (up to two more times).
-2. **Does it do what you asked?** Krama writes 3 to 5 small tests from your question, seeing only the names of its functions and endpoints, not their code. krama runs each test on a fresh copy of the code and shows them under the answer:
+2. **Does it do what you asked?** Krama writes a few small tests from your question (the 7B up to 3, the 1.5B up to 5), seeing only the names of its functions and endpoints, not their code. krama runs each test on a fresh copy of the code and shows them under the answer:
 
    ```
    [self-check: the code ran without errors, and 1 of 3 of Krama's own tests failed ...]
@@ -57,7 +57,7 @@ The self-check has two parts:
      FAIL assert to_snake_case('HelloWorld') == 'hello_world'   (got 'helloworld')
    ```
 
-   If tests clearly fail (two or more, or a crash), Krama is asked to fix the code. A fix is only kept if it still runs and passes more of the same tests. One failed test on its own is only a warning, because a small model's test can be wrong too.
+   If tests clearly fail (two or more, or a crash), the 7B is asked to fix a plain function. FastAPI apps and the 1.5B's code are not rewritten, because in our tests that almost never helped; you get the answer and a clear warning sooner instead. A fix is only kept if it still runs and passes more of the same tests. One failed test on its own is only a warning, because a small model's test can be wrong too.
 
 Treat a failed test as "look here", not as proof, and a passed test as a start, not proof. `--no-tests` skips part 2 (faster).
 

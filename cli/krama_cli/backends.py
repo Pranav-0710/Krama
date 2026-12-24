@@ -8,7 +8,8 @@ Every backend has the same small interface:
 `schema`, if given, is a JSON schema the reply must follow (used later by the
 agent, so its tool calls always have the right shape).
 `on_text`, if given, is called with each new piece of the reply while the model writes
-it, so the user can start reading. chat() still returns the whole reply at the end.
+it, so the user can start reading. If it returns True, the model stops there. chat()
+still returns everything that was written.
 
 There are two backends:
     local    the built-in llama.cpp engine (`krama setup`), no Ollama needed
@@ -24,6 +25,7 @@ import json
 import os
 import socket
 import sys
+import threading
 import urllib.error
 import urllib.request
 
@@ -75,7 +77,8 @@ def gap_prompt(before, after):
 
 def read_pieces(response, piece_of, on_text, engine):
     """Read a reply that arrives line by line. Hands each new piece of text to `on_text`
-    and returns the whole reply. `piece_of(line)` gives (text, finished)."""
+    and returns the whole reply, or what came until `on_text` returned True.
+    `piece_of(line)` gives (text, finished)."""
     pieces = []
     for line in response:
         if not line.strip():
@@ -86,7 +89,7 @@ def read_pieces(response, piece_of, on_text, engine):
             raise BackendError(f"{engine} sent a reply krama could not read.") from error
         if text:
             pieces.append(text)
-            on_text(text)
+            finished = on_text(text) or finished
         if finished:
             return "".join(pieces)
     raise BackendError(f"{engine} stopped before the answer was finished.")
@@ -132,6 +135,16 @@ class Backend:
     def system(self):
         """Krama's instruction for the model this backend runs."""
         return krama_system(getattr(self, "model_file", None) or getattr(self, "model", ""))
+
+    @property
+    def small(self):
+        """Is this the 1.5B? It can write tests, but not repair its code from them: in 37
+        tries on HumanEval that turned one wrong answer into a right one."""
+        name = str(getattr(self, "model_file", None) or getattr(self, "model", ""))
+        return "1.5b" in os.path.basename(name.replace("\\", "/")).lower()
+
+    def warm_up(self):
+        """Get ready while the user is still typing. Nothing to do, by default."""
 
     def close(self):
         """Stop anything the backend started. Nothing, by default."""
@@ -214,6 +227,7 @@ class LlamaServerBackend(Backend):
             self.CONTEXT = context             # the agent needs room for files and test output
         self.process = None
         self.job = None
+        self.warming = None                    # the thread that starts the engine early
         self.log_path = engine.krama_home() / "logs" / "llama-server.log"
 
     def start(self):
@@ -254,12 +268,32 @@ class LlamaServerBackend(Backend):
         self.close()
         raise BackendError(f"The built-in engine did not get ready within {self.START_LIMIT} seconds.\n{self.log_tail()}")
 
+    def warm_up(self):
+        """Load the model (about 12 seconds for the 7B) and let it read krama's instruction
+        in the background, while the user types the first question."""
+        def work():
+            try:
+                self.start()
+                self.post("/v1/chat/completions", {"messages": [{"role": "system", "content": self.system}],
+                                                   "max_tokens": 1, "temperature": 0, "seed": 0})
+            except Exception:
+                pass                           # the first question tries again and says what is wrong
+        self.warming = threading.Thread(target=work, daemon=True)
+        self.warming.start()
+
+    def make_ready(self):
+        """Wait for a warm-up that is still going on, and start the engine if it is not running."""
+        if self.warming is not None:
+            self.warming.join()
+            self.warming = None
+        if self.process is None or self.process.poll() is not None:
+            self.start()
+
     def fill(self, before, after, many=False):
         name = os.path.basename(str(self.model_file)).lower()
         if "qwen" not in name and "krama" not in name:
             return None                                   # other models mark a gap differently
-        if self.process is None or self.process.poll() is not None:
-            self.start()
+        self.make_ready()
         reply = self.post("/completion", {"prompt": gap_prompt(before, after), "temperature": 0, "seed": 0,
                                           "n_predict": 120 if many else 80,
                                           "stop": ["\n\n"] if many else ["\n"], "cache_prompt": True})
@@ -276,8 +310,7 @@ class LlamaServerBackend(Backend):
         return "Last lines of " + str(self.log_path) + ":\n" + "\n".join(text[-lines:])
 
     def chat(self, messages, schema=None, on_text=None):
-        if self.process is None or self.process.poll() is not None:
-            self.start()
+        self.make_ready()
         body = {"messages": messages, "stream": on_text is not None, "temperature": 0, "seed": 0,
                 "max_tokens": self.MAX_REPLY}
         if schema is not None:
@@ -317,6 +350,11 @@ class LlamaServerBackend(Backend):
             raise BackendError(f"Lost contact with the built-in engine.\n{self.log_tail()}") from error
 
     def close(self):
+        warming, self.warming = self.warming, None
+        while warming is not None and warming.is_alive() and warming is not threading.current_thread():
+            if self.process is not None and self.process.poll() is None:
+                self.process.terminate()       # the user left while the model was still loading
+            warming.join(timeout=0.1)
         if self.process is not None and self.process.poll() is None:
             self.process.terminate()
             try:
